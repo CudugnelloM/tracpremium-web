@@ -48,6 +48,9 @@
   }
 
   global.TracPremiumAuthAPI = {
+    login: function (email, password) {
+      return postJson("/auth/login", { email: email, password: password });
+    },
     registerNave: function (payload) {
       return postJson("/auth/register-nave", payload);
     },
