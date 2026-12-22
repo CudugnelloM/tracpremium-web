@@ -49,7 +49,13 @@
 
   global.TracPremiumAuthAPI = {
     login: function (email, password) {
-      return postJson("/auth/login", { email: email, password: password });
+      return postJson("/auth/login", { usuario: email, contrasena: password });
+    },
+    verifyLoginCode: function (challengeToken, code) {
+      return postJson("/auth/2fa/login/verify", { challengeToken: challengeToken, code: code });
+    },
+    resendLoginCode: function (challengeToken) {
+      return postJson("/auth/2fa/login/resend", { challengeToken: challengeToken });
     },
     registerNave: function (payload) {
       return postJson("/auth/register-nave", payload);

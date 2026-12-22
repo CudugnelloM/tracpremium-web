@@ -39,6 +39,10 @@
         <h1 id="accountTitle">Mi cuenta</h1>
         <p class="lead-auth">Iniciaste sesión como <strong id="accountEmail"></strong>.</p>
         <p id="accountRoleRow" hidden>Rol: <strong id="accountRole"></strong></p>
+        <div class="form-banner" id="verifyBanner" role="status">
+          Todavía no verificaste tu correo.
+          <a id="verifyLink">Verificar cuenta</a>
+        </div>
         <div class="notice-card">
           <p>La gestión de cargas, el chat y las notificaciones están en la app de TracPremium.</p>
         </div>
@@ -64,6 +68,11 @@
       if (session.rol) {
         document.getElementById("accountRole").textContent = session.rol;
         document.getElementById("accountRoleRow").hidden = false;
+      }
+      if (!session.emailVerificado) {
+        document.getElementById("verifyLink").href =
+          "./verificar.html?email=" + encodeURIComponent(session.email);
+        document.getElementById("verifyBanner").classList.add("is-visible");
       }
       document.getElementById("logoutBtn").addEventListener("click", function () {
         TracPremiumSession.clear();

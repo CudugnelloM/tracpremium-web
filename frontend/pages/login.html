@@ -59,6 +59,22 @@
           <button type="submit" class="btn btn-primary btn-block btn-lg">Iniciar sesión</button>
         </form>
 
+        <form id="codeForm" novalidate hidden>
+          <div class="form-field">
+            <label for="code">Código de verificación</label>
+            <input type="text" id="code" name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="000000">
+            <p class="form-hint">Te enviamos un código por SMS.</p>
+          </div>
+
+          <p class="form-error" id="codeError" role="alert"></p>
+
+          <button type="submit" class="btn btn-primary btn-block btn-lg">Confirmar código</button>
+          <div class="resend-row">
+            <p>¿No recibiste el código?</p>
+            <button type="button" id="resendCodeBtn">Reenviar código</button>
+          </div>
+        </form>
+
         <p class="form-note">¿No tienes cuenta? <a href="./registro.html">Regístrate</a></p>
       </div>
     </section>
@@ -76,50 +92,96 @@
       }
 
       var form = document.getElementById("loginForm");
-      var errorBox = document.getElementById("loginError");
+      var codeForm = document.getElementById("codeForm");
       var banner = document.getElementById("loginBanner");
-      var submitButton = form.querySelector("button[type=submit]");
-      var submitButtonDefaultText = submitButton.textContent;
+      var resendButton = document.getElementById("resendCodeBtn");
+      var challengeToken = null;
 
-      function showError(message) {
-        errorBox.textContent = message;
-        errorBox.classList.add("is-visible");
+      function showError(id, message) {
+        var box = document.getElementById(id);
+        box.textContent = message;
+        box.classList.add("is-visible");
       }
 
-      function showVerifyLink(email) {
-        banner.textContent = "¿Todavía no verificaste tu correo? ";
-        var link = document.createElement("a");
-        link.href = "./verificar.html?email=" + encodeURIComponent(email);
-        link.textContent = "Verificar cuenta";
-        banner.appendChild(link);
+      function clearMessages() {
+        document.getElementById("loginError").classList.remove("is-visible");
+        document.getElementById("codeError").classList.remove("is-visible");
+        banner.classList.remove("is-visible");
+      }
+
+      function showBanner(response) {
+        banner.textContent =
+          response.message + (response.maskedPhone ? " Teléfono: " + response.maskedPhone : "");
         banner.classList.add("is-visible");
+      }
+
+      function enter(response) {
+        TracPremiumSession.save(response);
+        window.location.assign(ACCOUNT_URL);
+      }
+
+      // Deshabilita el botón mientras dura la petición y muestra el error si falla.
+      function run(button, loadingText, errorId, request) {
+        var defaultText = button.textContent;
+        clearMessages();
+        button.disabled = true;
+        button.textContent = loadingText;
+        request()
+          .catch(function (error) {
+            showError(errorId, error.message);
+          })
+          .finally(function () {
+            button.disabled = false;
+            button.textContent = defaultText;
+          });
       }
 
       form.addEventListener("submit", function (e) {
         e.preventDefault();
-        errorBox.classList.remove("is-visible");
-        banner.classList.remove("is-visible");
-
         var email = form.email.value.trim().toLowerCase();
         var password = form.password.value;
+        clearMessages();
         if (!email || !password) {
-          showError("Ingresá tu correo y tu contraseña.");
+          showError("loginError", "Ingresá tu correo y tu contraseña.");
           return;
         }
 
-        submitButton.disabled = true;
-        submitButton.textContent = "Ingresando…";
-        TracPremiumAuthAPI.login(email, password)
-          .then(function (response) {
-            TracPremiumSession.save(response, email);
-            window.location.assign(ACCOUNT_URL);
-          })
-          .catch(function (error) {
-            showError(error.message);
-            if (error.status === 403) showVerifyLink(email);
-            submitButton.disabled = false;
-            submitButton.textContent = submitButtonDefaultText;
+        run(form.querySelector("button[type=submit]"), "Ingresando…", "loginError", function () {
+          return TracPremiumAuthAPI.login(email, password).then(function (response) {
+            if (!response.requiresTwoFactor) {
+              enter(response);
+              return;
+            }
+            challengeToken = response.challengeToken;
+            form.hidden = true;
+            codeForm.hidden = false;
+            showBanner(response);
+            codeForm.code.focus();
           });
+        });
+      });
+
+      codeForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var code = codeForm.code.value.trim();
+        clearMessages();
+        if (!code) {
+          showError("codeError", "Ingresá el código que te enviamos por SMS.");
+          return;
+        }
+
+        run(codeForm.querySelector("button[type=submit]"), "Confirmando…", "codeError", function () {
+          return TracPremiumAuthAPI.verifyLoginCode(challengeToken, code).then(enter);
+        });
+      });
+
+      resendButton.addEventListener("click", function () {
+        run(resendButton, "Enviando…", "codeError", function () {
+          return TracPremiumAuthAPI.resendLoginCode(challengeToken).then(function (response) {
+            challengeToken = response.challengeToken;
+            showBanner(response);
+          });
+        });
       });
     })();
   </script>
