@@ -177,3 +177,84 @@
   .dialog-grid .form-field { grid-column: 1 / -1; }
   .dialog-grid .is-third { grid-column: span 2; }
 }
+
+/* ---------- Viajes ---------- */
+
+.panel-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+.panel-filters [aria-pressed="true"] { background: #f3dc9a; color: var(--ink); }
+
+.badge {
+  display: inline-block;
+  padding: .15rem .6rem;
+  border-radius: 1rem;
+  background: #ebe7dc;
+  color: #4d3a0c;
+  font-size: .84rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge.is-on { background: #fbf0d0; }
+.badge.is-alert { background: #fde7e3; color: #8f2318; }
+
+.trip { padding: 1.3rem 0; }
+.trip + .trip { border-top: 1px solid var(--border); }
+.trip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+
+.trip-loads { margin: .9rem 0; padding: 0; list-style: none; }
+.trip-loads li { display: grid; gap: .1rem; padding: .6rem 0 .6rem .9rem; border-left: 3px solid var(--gold-400); overflow-wrap: anywhere; }
+.trip-loads li + li { margin-top: .6rem; }
+.trip-loads li > div { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+
+.trip-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: .75rem; margin-bottom: .9rem; }
+
+.trip-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .7rem .9rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: var(--background);
+}
+
+.trip-slot > div { min-width: 0; overflow-wrap: anywhere; }
+.trip-slot > div > * { display: block; }
+
+.pick-list { display: grid; gap: .5rem; margin-bottom: 1rem; }
+
+.pick-option {
+  display: grid;
+  gap: .1rem;
+  width: 100%;
+  padding: .7rem .9rem;
+  border: 1px solid #b9af99;
+  border-radius: .7rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick-option:hover { border-color: var(--gold-600); }
+.pick-option:disabled { background: var(--background); border-color: var(--border); cursor: default; }
+.pick-option:disabled strong { color: var(--muted); }
+
+.trip-form { padding: 1.2rem 0; }
+.load { min-width: 0; margin: 0 0 1.5rem; padding: 1.1rem; border: 1px solid var(--border); border-radius: .9rem; }
+.load legend { padding: 0 .4rem; font-size: 1.1rem; font-weight: 700; }
+.load .trip-slot { margin-bottom: 1.1rem; }
+.load > .muted { margin: .4rem 0 0; }
+
+.checks { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.check { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--gold-600); }
+.load .btn-danger { margin-top: .8rem; }
+.trip-form .dialog-actions { margin-top: 1.5rem; }
+.trip-form .form-error { margin-top: 1rem; }
+
+@media (max-width: 560px) {
+  .load .is-third { grid-column: 1 / -1; }
+}

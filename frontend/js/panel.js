@@ -157,8 +157,20 @@
     },
   };
 
+  // Viajes tiene su propia lista y formulario: ver panel-viajes.js.
+  SECCIONES.viajes = TracPremiumViajes({
+    el, button, api, unir, numero, paraBuscar, avisar, conBoton,
+    ventana: (...args) => abrir(...args),
+    cerrarVentana: () => cerrar(),
+    recargar: () => cargar(),
+    marcarCambios: (valor) => { sucioPagina = valor; },
+    agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
+  });
+
   let clave;
+  let filtro;
   let registros = null;
+  let sucioPagina = false; // formulario a página completa con datos sin guardar
 
   const seccion = () => SECCIONES[clave];
 
@@ -187,20 +199,22 @@
   const pintarLista = () => {
     const actual = seccion();
     const buscado = paraBuscar($("search").value);
-    const visibles = registros.filter((registro) =>
+    const visibles = registros.filter((registro) => !filtro || filtro.incluye(registro)).filter((registro) =>
       paraBuscar(actual.nombre(registro) + actual.detalle(registro) + (actual.texto ? actual.texto(registro) : "")).includes(buscado)
     );
+    if (actual.filtros) pintarFiltros(actual.filtros);
     $("searchBox").hidden = registros.length === 0;
     $("selfBtn").hidden = clave !== "choferes" || registros.some((registro) => registro.es_titular);
 
     if (visibles.length === 0) {
-      const vacio = el("div", { class: "panel-empty" }, el("p", {}, registros.length ? "No hay resultados para esa búsqueda." : actual.vacio));
-      if (!registros.length) vacio.append(button(actual.agregar, () => abrirFicha()));
+      const vacio = el("div", { class: "panel-empty" }, el("p", {}, registros.length ? "No hay resultados." : actual.vacio));
+      if (!registros.length) vacio.append(button(actual.agregar, agregar));
       $("list").replaceChildren(vacio);
       return;
     }
 
     $("list").replaceChildren(...visibles.map((registro) => {
+      if (actual.fila) return actual.fila(registro);
       const [clase, texto] = registro.resumen_documentos
         ? resumenDocumentos(registro.resumen_documentos)
         : ["", actual.texto(registro)];
@@ -224,29 +238,54 @@
     }));
   };
 
+  const pintarFiltros = (filtros) => {
+    $("filters").hidden = registros.length === 0;
+    $("filters").replaceChildren(...filtros.map((opcion) => {
+      const boton = button(opcion.nombre, () => {
+        filtro = opcion;
+        pintarLista();
+        $("filters").querySelector('[aria-pressed="true"]').focus();
+      });
+      boton.setAttribute("aria-pressed", String(opcion === filtro));
+      return boton;
+    }));
+  };
+
   const cargar = async () => {
-    const pedida = clave;
+    const pedida = window.location.hash;
     try {
       const data = await api("GET", seccion().path);
-      if (pedida !== clave) return; // cambió de sección mientras cargaba
+      if (pedida !== window.location.hash) return; // cambió de sección mientras cargaba
       registros = data[clave];
+      const subpagina = window.location.hash.split("/")[1];
+      if (subpagina && seccion().pagina) {
+        const { titulo, contenido } = await seccion().pagina(subpagina, registros);
+        if (pedida !== window.location.hash) return;
+        $("title").textContent = titulo;
+        $("list").replaceChildren(contenido);
+        return;
+      }
       $("addBtn").hidden = false;
       pintarLista();
+      if (seccion().alMostrar) seccion().alMostrar();
     } catch (error) {
-      if (pedida !== clave || error.status === 401) return;
+      if (pedida !== window.location.hash || error.status === 401) return;
       registros = null;
       $("addBtn").hidden = true;
       $("selfBtn").hidden = true;
       $("searchBox").hidden = true;
+      $("filters").hidden = true;
       const caja = el("div", { class: "panel-empty" }, el("p", {}, error.message), button("Reintentar", mostrarSeccion));
       $("list").replaceChildren(caja);
     }
   };
 
   const mostrarSeccion = () => {
-    const pedida = window.location.hash.slice(1);
-    clave = Object.hasOwn(SECCIONES, pedida) ? pedida : "vehiculos";
+    const pedida = window.location.hash.slice(1).split("/")[0];
+    clave = Object.hasOwn(SECCIONES, pedida) ? pedida : "viajes";
     registros = null;
+    filtro = seccion().filtros ? seccion().filtros[0] : null;
+    $("filters").hidden = true;
     $("title").textContent = seccion().titulo;
     $("addBtn").textContent = seccion().agregar;
     $("addBtn").hidden = true;
@@ -293,7 +332,7 @@
       el("div", { class: "dialog-head" },
         el("div", {}, el("h2", { id: "dialogTitle" }, titulo), bajada && el("p", { class: "muted" }, bajada)),
         button("Cerrar", cerrar)),
-      ...contenido);
+      ...contenido.filter(Boolean));
     if (!dialog.open) dialog.showModal();
   };
 
@@ -353,8 +392,14 @@
     return null;
   };
 
-  const abrirFicha = (registro) => {
-    const actual = seccion();
+  const agregar = () => {
+    if (seccion().pagina) window.location.hash = clave + "/nuevo";
+    else abrirFicha();
+  };
+
+  // `alGuardar` recibe la respuesta en vez de volver a la lista: alta de un cliente desde un viaje.
+  const abrirFicha = (registro, cual = clave, alGuardar = null) => {
+    const actual = SECCIONES[cual];
     const error = el("p", { class: "form-error", role: "alert" });
     const guardar = el("button", { type: "submit", class: "btn btn-primary is-last" }, "Guardar");
     const mostrarError = (text) => {
@@ -372,7 +417,7 @@
         }).catch((fallo) => mostrarError(fallo.message));
       }, "btn-danger");
       acciones.append(baja);
-      if (clave === "choferes") {
+      if (cual === "choferes") {
         const invitar = button("Reenviar invitación", () => {
           mostrarError("");
           conBoton(invitar, "Enviando…", async () => {
@@ -403,16 +448,22 @@
         return;
       }
       const datos = Object.fromEntries(actual.campos.map((campo) => [campo.name, form[campo.name].value.trim()]));
-      if (registro && clave === "vehiculos") OCULTOS_VEHICULO.forEach((campo) => { datos[campo] = registro[campo]; });
+      if (registro && cual === "vehiculos") OCULTOS_VEHICULO.forEach((campo) => { datos[campo] = registro[campo]; });
 
       conBoton(guardar, "Guardando…", async () => {
         const respuesta = await api(registro ? "PUT" : "POST", actual.path + (registro ? "/" + registro.id : ""), datos);
+        if (alGuardar) {
+          sucio = false;
+          dialog.close();
+          alGuardar(respuesta);
+          return;
+        }
         await terminar(mensajeGuardado(registro, datos, respuesta));
       }).catch((fallo) => mostrarError(fallo.message));
     });
 
     sucio = false;
-    abrir(registro ? actual.editar : actual.agregar, registro && clave === "choferes" ? "" : actual.nota, form);
+    abrir(registro ? actual.editar : actual.agregar, registro && cual === "choferes" ? "" : actual.nota, form);
     form.elements[0].focus();
   };
 
@@ -524,10 +575,19 @@
   if (session.nombre) $("accountLink").textContent = session.nombre;
   $("logoutBtn").addEventListener("click", leave);
   $("notice").querySelector("button").addEventListener("click", () => { $("notice").hidden = true; });
-  $("addBtn").addEventListener("click", () => abrirFicha());
+  $("addBtn").addEventListener("click", agregar);
   $("selfBtn").addEventListener("click", agregarTitular);
   $("search").addEventListener("input", pintarLista);
+  window.addEventListener("beforeunload", (event) => { if (sucioPagina) event.preventDefault(); });
+  let hashActual = window.location.hash;
   window.addEventListener("hashchange", () => {
+    if (window.location.hash === hashActual) return;
+    if (sucioPagina && !window.confirm("El viaje no está guardado. ¿Salir igual?")) {
+      window.history.pushState(null, "", hashActual || "#viajes");
+      return;
+    }
+    sucioPagina = false;
+    hashActual = window.location.hash;
     $("notice").hidden = true;
     // "Atrás" con una ventana abierta: se cierra, porque pertenece a la sección anterior.
     sucio = false;
