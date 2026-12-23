@@ -13,38 +13,47 @@
     );
   }
 
-  function postJson(path, body) {
-    return fetch(API_BASE_URL + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    })
-      .catch(function () {
-        var networkError = new Error(
-          "No pudimos conectarnos con el servidor. Verificá tu conexión e intentá nuevamente."
-        );
-        networkError.isNetworkError = true;
-        throw networkError;
-      })
-      .then(function (response) {
-        return response.text().then(function (text) {
-          var data = {};
-          try {
-            data = text ? JSON.parse(text) : {};
-          } catch (parseError) {
-            data = {};
-          }
+  // body: objeto (JSON), FormData (archivos) o nada. token: solo en rutas con sesión.
+  function send(method, path, body, token) {
+    var headers = {};
+    if (token) headers.Authorization = "Bearer " + token;
+    if (body && !(body instanceof FormData)) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(body);
+    }
+    return fetch(API_BASE_URL + path, { method: method, headers: headers, body: body }).catch(function () {
+      var networkError = new Error(
+        "No pudimos conectarnos con el servidor. Verificá tu conexión e intentá nuevamente."
+      );
+      networkError.isNetworkError = true;
+      throw networkError;
+    });
+  }
 
-          if (!response.ok) {
-            var error = new Error(getErrorMessage(data));
-            error.status = response.status;
-            error.data = data;
-            throw error;
-          }
+  function request(method, path, body, token) {
+    return send(method, path, body, token).then(function (response) {
+      return response.text().then(function (text) {
+        var data = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch (parseError) {
+          data = {};
+        }
 
-          return data;
-        });
+        if (!response.ok) {
+          var error = new Error(getErrorMessage(data));
+          error.status = response.status;
+          error.data = data;
+          throw error;
+        }
+
+        return data;
       });
+    });
+  }
+
+  function postJson(path, body) {
+    return request("POST", path, body);
   }
 
   global.TracPremiumAuthAPI = {
@@ -71,6 +80,18 @@
     },
     resendCode: function (email) {
       return postJson("/auth/resend-code", { email: email });
+    },
+    request: request,
+    // Los archivos privados piden la sesión: se bajan con el token y se abren desde memoria.
+    getFile: function (url, token) {
+      return send("GET", url.replace(/^\/api/, ""), undefined, token).then(function (response) {
+        if (!response.ok) {
+          var error = new Error("No pudimos abrir el archivo.");
+          error.status = response.status;
+          throw error;
+        }
+        return response.blob();
+      });
     },
     getErrorMessage: getErrorMessage,
   };

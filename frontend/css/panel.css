@@ -1,0 +1,179 @@
+/* Panel del transportista (pages/panel.html) */
+
+.panel [hidden] { display: none !important; }
+
+.panel-top,
+.panel-tabs {
+  width: min(1180px, calc(100% - 2rem));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.panel-top { justify-content: space-between; gap: 1rem; padding-top: .75rem; }
+.panel-tabs { gap: .25rem; overflow-x: auto; }
+
+.panel-tabs a,
+.panel-account a,
+.panel-account button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: rgba(255,255,255,.8);
+  font: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.panel-tabs a { padding: .5rem .9rem; border-bottom: 3px solid transparent; }
+.panel-tabs a[aria-current="page"] { color: #fff; border-color: var(--gold-400); }
+.panel-tabs a:hover,
+.panel-account a:hover,
+.panel-account button:hover { color: #fff; }
+.panel-account { display: flex; gap: 1.25rem; }
+
+.panel button:focus-visible,
+.panel .panel-tabs a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.panel-main {
+  width: min(1140px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2rem 0 4rem;
+}
+
+.panel-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding: .7rem 1.1rem;
+  border-radius: .8rem;
+  background: var(--black-soft);
+  color: #fff;
+}
+
+.panel-notice button {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--gold-400);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.panel-head h1 { margin: 0; font-size: 2.2rem; line-height: 1.1; letter-spacing: -.02em; }
+.panel-search { max-width: 420px; }
+
+.panel .form-field input,
+.panel .form-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: .6rem .8rem;
+  border: 1px solid #b9af99;
+  border-radius: .6rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.panel .form-field input:read-only { background: var(--background); color: var(--muted); }
+.panel .form-field [aria-invalid="true"] { border-color: #a3312a; }
+
+.panel-card {
+  padding: .4rem 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.panel-row,
+.doc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  padding: 1rem 0;
+}
+
+.panel-row + .panel-row,
+.doc-row + .doc-row { border-top: 1px solid var(--border); }
+.panel-row-main { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.panel-row-main strong { display: block; font-size: 1.12rem; line-height: 1.4; }
+.panel-row-note { flex: 1 1 200px; font-size: .95rem; }
+.panel-row-actions { display: flex; gap: .6rem; }
+.panel .btn { min-height: 44px; font-family: inherit; }
+.doc-row .panel-row-main { flex-basis: 150px; }
+.panel .btn:disabled { opacity: .6; cursor: default; transform: none; }
+
+.muted { color: var(--muted); font-size: .93rem; }
+.is-bad { color: #96271f; }
+.is-warn { color: #7a5605; }
+.panel-empty { padding: 2rem 0; text-align: center; }
+.panel-empty p { margin: 0 0 1rem; }
+
+.panel-dialog {
+  width: min(720px, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem 1.75rem;
+  border: 0;
+  border-radius: 1.1rem;
+  background: var(--surface);
+  color: var(--ink);
+  overflow-y: auto;
+}
+
+.panel-dialog::backdrop { background: rgba(10,9,8,.6); }
+
+.dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dialog-head h2 { margin: 0; font-size: 1.4rem; line-height: 1.3; overflow-wrap: anywhere; }
+.dialog-head p { margin: .2rem 0 0; }
+
+.dialog-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 1rem; align-items: end; }
+.dialog-grid .form-field { grid-column: span 3; }
+.dialog-grid .is-third { grid-column: span 2; }
+.dialog-grid .is-full { grid-column: 1 / -1; }
+
+.dialog-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.dialog-actions .is-last { margin-left: auto; }
+.btn-danger { background: none; border-color: #c98d88; color: #96271f; }
+
+.doc-row .form-field { margin: 0; }
+.doc-row .form-field label { margin-bottom: .2rem; font-size: .85rem; }
+
+@media (max-width: 600px) {
+  .panel-dialog { padding: 1.1rem 1.1rem 1.4rem; }
+  .panel-card { padding: .2rem 1rem; }
+  .panel-head h1 { font-size: 1.9rem; }
+  .panel-row-main,
+  .doc-row .panel-row-main,
+  .panel-row-note { flex-basis: 100%; }
+  .dialog-grid .form-field { grid-column: 1 / -1; }
+  .dialog-grid .is-third { grid-column: span 2; }
+}

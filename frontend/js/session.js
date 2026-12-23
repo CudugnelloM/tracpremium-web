@@ -32,6 +32,11 @@
         return null;
       }
     },
+    // Página de entrada según el rol: el transportista va a su panel.
+    homeUrl: function () {
+      var session = this.get();
+      return session && session.rol === ROLE_LABELS.transportista ? "./panel.html" : "./cuenta.html";
+    },
     clear: function () {
       sessionStorage.removeItem(KEY);
     },
