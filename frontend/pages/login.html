@@ -43,7 +43,7 @@
         <h1>Inicia sesión</h1>
         <p class="lead-auth">Introduce tus datos para acceder a tu cuenta.</p>
 
-        <div class="form-banner" id="loginBanner" role="status">El acceso web estará disponible próximamente. Mientras tanto, usa la app de TracPremium.</div>
+        <div class="form-banner" id="loginBanner" role="status"></div>
 
         <form id="loginForm" novalidate>
           <div class="form-field">
@@ -54,7 +54,25 @@
             <label for="password">Contraseña</label>
             <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="••••••••">
           </div>
+          <p class="form-error" id="loginError" role="alert"></p>
+
           <button type="submit" class="btn btn-primary btn-block btn-lg">Iniciar sesión</button>
+        </form>
+
+        <form id="codeForm" novalidate hidden>
+          <div class="form-field">
+            <label for="code">Código de verificación</label>
+            <input type="text" id="code" name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="000000">
+            <p class="form-hint">Te enviamos un código por SMS.</p>
+          </div>
+
+          <p class="form-error" id="codeError" role="alert"></p>
+
+          <button type="submit" class="btn btn-primary btn-block btn-lg">Confirmar código</button>
+          <div class="resend-row">
+            <p>¿No recibiste el código?</p>
+            <button type="button" id="resendCodeBtn">Reenviar código</button>
+          </div>
         </form>
 
         <p class="form-note">¿No tienes cuenta? <a href="./registro.html">Regístrate</a></p>
@@ -63,11 +81,109 @@
   </main>
 
   <script src="../js/site.js" defer></script>
+  <script src="../js/auth-api.js"></script>
+  <script src="../js/session.js"></script>
   <script>
-    document.getElementById("loginForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      document.getElementById("loginBanner").classList.add("is-visible");
-    });
+    (function () {
+      var ACCOUNT_URL = "./cuenta.html";
+      if (TracPremiumSession.get()) {
+        window.location.replace(ACCOUNT_URL);
+        return;
+      }
+
+      var form = document.getElementById("loginForm");
+      var codeForm = document.getElementById("codeForm");
+      var banner = document.getElementById("loginBanner");
+      var resendButton = document.getElementById("resendCodeBtn");
+      var challengeToken = null;
+
+      function showError(id, message) {
+        var box = document.getElementById(id);
+        box.textContent = message;
+        box.classList.add("is-visible");
+      }
+
+      function clearMessages() {
+        document.getElementById("loginError").classList.remove("is-visible");
+        document.getElementById("codeError").classList.remove("is-visible");
+        banner.classList.remove("is-visible");
+      }
+
+      function showBanner(response) {
+        banner.textContent =
+          response.message + (response.maskedPhone ? " Teléfono: " + response.maskedPhone : "");
+        banner.classList.add("is-visible");
+      }
+
+      function enter(response) {
+        TracPremiumSession.save(response);
+        window.location.assign(ACCOUNT_URL);
+      }
+
+      // Deshabilita el botón mientras dura la petición y muestra el error si falla.
+      function run(button, loadingText, errorId, request) {
+        var defaultText = button.textContent;
+        clearMessages();
+        button.disabled = true;
+        button.textContent = loadingText;
+        request()
+          .catch(function (error) {
+            showError(errorId, error.message);
+          })
+          .finally(function () {
+            button.disabled = false;
+            button.textContent = defaultText;
+          });
+      }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var email = form.email.value.trim().toLowerCase();
+        var password = form.password.value;
+        clearMessages();
+        if (!email || !password) {
+          showError("loginError", "Ingresá tu correo y tu contraseña.");
+          return;
+        }
+
+        run(form.querySelector("button[type=submit]"), "Ingresando…", "loginError", function () {
+          return TracPremiumAuthAPI.login(email, password).then(function (response) {
+            if (!response.requiresTwoFactor) {
+              enter(response);
+              return;
+            }
+            challengeToken = response.challengeToken;
+            form.hidden = true;
+            codeForm.hidden = false;
+            showBanner(response);
+            codeForm.code.focus();
+          });
+        });
+      });
+
+      codeForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var code = codeForm.code.value.trim();
+        clearMessages();
+        if (!code) {
+          showError("codeError", "Ingresá el código que te enviamos por SMS.");
+          return;
+        }
+
+        run(codeForm.querySelector("button[type=submit]"), "Confirmando…", "codeError", function () {
+          return TracPremiumAuthAPI.verifyLoginCode(challengeToken, code).then(enter);
+        });
+      });
+
+      resendButton.addEventListener("click", function () {
+        run(resendButton, "Enviando…", "codeError", function () {
+          return TracPremiumAuthAPI.resendLoginCode(challengeToken).then(function (response) {
+            challengeToken = response.challengeToken;
+            showBanner(response);
+          });
+        });
+      });
+    })();
   </script>
 </body>
 </html>

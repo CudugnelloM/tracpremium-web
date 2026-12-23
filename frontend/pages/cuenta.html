@@ -1,15 +1,84 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="../styles.css">
-    <title>Cuenta</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tu cuenta de TracPremium.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://cudugnellom.github.io/tracpremium-web/pages/cuenta.html">
+  <link rel="icon" href="../img/icon.png">
+  <link rel="stylesheet" href="../css/style.css">
+  <title>Mi cuenta | TracPremium</title>
 </head>
 <body>
-    
+  <header class="site-header">
+    <nav class="site-nav" aria-label="Principal">
+      <a class="brand" href="../index.html">
+        <img src="../img/icon.png" alt="" width="34" height="34">
+        TracPremium
+      </a>
+      <div class="nav-links">
+        <a href="../index.html">Inicio</a>
+        <a href="../index.html#roles">Para quién es</a>
+        <a href="../index.html#legal">Legal</a>
+      </div>
+      <div class="nav-auth">
+        <button class="btn btn-ghost" type="button" id="logoutBtn">Cerrar sesión</button>
+      </div>
+      <button class="nav-burger" type="button" aria-label="Abrir menú" aria-expanded="false"><span></span></button>
+    </nav>
+  </header>
+
+  <main class="auth-shell">
+    <section class="auth-visual" aria-hidden="true">
+      <h2>Tu cuenta TracPremium</h2>
+      <p>Usa la app para gestionar tus cargas y seguir cada envío en tiempo real.</p>
+    </section>
+    <section class="auth-main">
+      <div class="auth-card">
+        <h1 id="accountTitle">Mi cuenta</h1>
+        <p class="lead-auth">Iniciaste sesión como <strong id="accountEmail"></strong>.</p>
+        <p id="accountRoleRow" hidden>Rol: <strong id="accountRole"></strong></p>
+        <div class="form-banner" id="verifyBanner" role="status">
+          Todavía no verificaste tu correo.
+          <a id="verifyLink">Verificar cuenta</a>
+        </div>
+        <div class="notice-card">
+          <p>La gestión de cargas, el chat y las notificaciones están en la app de TracPremium.</p>
+        </div>
+        <p class="form-note"><a href="./EliminacionDeCuenta.html">Eliminar mi cuenta</a></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/site.js" defer></script>
+  <script src="../js/session.js"></script>
+  <script>
+    (function () {
+      var session = TracPremiumSession.get();
+      if (!session) {
+        window.location.replace("./login.html");
+        return;
+      }
+
+      document.getElementById("accountEmail").textContent = session.email;
+      if (session.nombre) {
+        document.getElementById("accountTitle").textContent = "Hola, " + session.nombre;
+      }
+      if (session.rol) {
+        document.getElementById("accountRole").textContent = session.rol;
+        document.getElementById("accountRoleRow").hidden = false;
+      }
+      if (!session.emailVerificado) {
+        document.getElementById("verifyLink").href =
+          "./verificar.html?email=" + encodeURIComponent(session.email);
+        document.getElementById("verifyBanner").classList.add("is-visible");
+      }
+      document.getElementById("logoutBtn").addEventListener("click", function () {
+        TracPremiumSession.clear();
+        window.location.replace("./login.html");
+      });
+    })();
+  </script>
 </body>
-<footer>
-    <p>&copy; 2026. All rights reserved.</p>    
-</footer>
 </html>
