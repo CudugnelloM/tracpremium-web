@@ -120,7 +120,7 @@
 .panel-row-main { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .panel-row-main strong { display: block; font-size: 1.12rem; line-height: 1.4; }
 .panel-row-note { flex: 1 1 200px; font-size: .95rem; }
-.panel-row-actions { display: flex; gap: .6rem; }
+.panel-row-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .panel .btn { min-height: 44px; font-family: inherit; }
 .doc-row .panel-row-main { flex-basis: 150px; }
 .panel .btn:disabled { opacity: .6; cursor: default; transform: none; }

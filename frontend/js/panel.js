@@ -116,7 +116,7 @@
       buscar: "Nombre, NIF o correo",
       vacio: "Todavía no agregaste ningún chofer.",
       path: "/flota/choferes",
-      nombre: (c) => c.nombre + " " + (c.apellido || ""),
+      nombre: (c) => c.nombre + " " + (c.apellido || "") + (c.es_titular ? " (vos)" : ""),
       detalle: (c) => unir(c.nif, c.telefono, c.email, c.matricula && "vehículo " + c.matricula),
       baja: "Dar de baja",
       confirmar: (c) => "¿Dar de baja a " + c.nombre + " " + (c.apellido || "") + "? Ya no va a poder entrar a la app.",
@@ -191,6 +191,7 @@
       paraBuscar(actual.nombre(registro) + actual.detalle(registro) + (actual.texto ? actual.texto(registro) : "")).includes(buscado)
     );
     $("searchBox").hidden = registros.length === 0;
+    $("selfBtn").hidden = clave !== "choferes" || registros.some((registro) => registro.es_titular);
 
     if (visibles.length === 0) {
       const vacio = el("div", { class: "panel-empty" }, el("p", {}, registros.length ? "No hay resultados para esa búsqueda." : actual.vacio));
@@ -210,9 +211,12 @@
         ver.setAttribute("aria-label", "Documentos de " + nombre);
         acciones.append(ver);
       }
-      const editar = button("Editar", () => abrirFicha(registro));
-      editar.setAttribute("aria-label", "Editar " + nombre);
-      acciones.append(editar);
+      // Los datos del titular son los de su cuenta: acá solo puede dejar de figurar como chofer.
+      const accion = registro.es_titular
+        ? button("Quitarme", () => quitarTitular(accion, registro))
+        : button("Editar", () => abrirFicha(registro));
+      accion.setAttribute("aria-label", accion.textContent + " " + nombre);
+      acciones.append(accion);
       return el("div", { class: "panel-row" },
         el("div", { class: "panel-row-main" }, el("strong", {}, nombre), el("span", { class: "muted" }, actual.detalle(registro))),
         el("span", { class: "panel-row-note " + clase }, texto),
@@ -232,6 +236,7 @@
       if (pedida !== clave || error.status === 401) return;
       registros = null;
       $("addBtn").hidden = true;
+      $("selfBtn").hidden = true;
       $("searchBox").hidden = true;
       const caja = el("div", { class: "panel-empty" }, el("p", {}, error.message), button("Reintentar", mostrarSeccion));
       $("list").replaceChildren(caja);
@@ -245,6 +250,7 @@
     $("title").textContent = seccion().titulo;
     $("addBtn").textContent = seccion().agregar;
     $("addBtn").hidden = true;
+    $("selfBtn").hidden = true;
     $("search").value = "";
     $("search").placeholder = seccion().buscar;
     $("searchBox").hidden = true;
@@ -254,6 +260,21 @@
     });
     $("list").replaceChildren(el("p", { class: "panel-empty muted" }, "Cargando…"));
     return cargar();
+  };
+
+  const agregarTitular = () => conBoton($("selfBtn"), "Agregando…", async () => {
+    await api("POST", SECCIONES.choferes.path + "/titular");
+    avisar("Ahora figurás como chofer. Cargá tus documentos.");
+    await cargar();
+  }).catch((error) => avisar(error.message));
+
+  const quitarTitular = (btn, registro) => {
+    if (!window.confirm("¿Dejar de figurar como chofer? Tu cuenta y tus documentos no se borran.")) return;
+    conBoton(btn, "Quitando…", async () => {
+      await api("DELETE", SECCIONES.choferes.path + "/" + registro.id);
+      avisar("Ya no figurás como chofer.");
+      await cargar();
+    }).catch((error) => avisar(error.message));
   };
 
   // ---------- Ventanas ----------
@@ -504,6 +525,7 @@
   $("logoutBtn").addEventListener("click", leave);
   $("notice").querySelector("button").addEventListener("click", () => { $("notice").hidden = true; });
   $("addBtn").addEventListener("click", () => abrirFicha());
+  $("selfBtn").addEventListener("click", agregarTitular);
   $("search").addEventListener("input", pintarLista);
   window.addEventListener("hashchange", () => {
     $("notice").hidden = true;
