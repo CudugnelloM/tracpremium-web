@@ -274,3 +274,62 @@
 @media (hover: none) and (pointer: coarse) {
   .only-desktop { display: none; }
 }
+
+/* ---------- Ubicación y TracCooperativo ---------- */
+
+.panel-head p { margin: .5rem 0 0; }
+.panel a.btn { display: inline-flex; align-items: center; }
+.signal { display: block; }
+
+.panel-dialog.is-wide { width: min(1000px, calc(100% - 1.5rem)); }
+.map-canvas { height: min(52dvh, 460px); min-height: 260px; border-radius: .8rem; background: #e9e5da; overflow: hidden; }
+.map-note { margin: 0 0 .75rem; }
+.map-list { margin-top: .5rem; }
+.map-list .panel-row { padding: .8rem; border-radius: .6rem; }
+.map-list .panel-row.is-on { background: #fbf0d0; }
+.map-list.is-alone .only-map { display: none; }
+
+.map-truck {
+  position: relative;
+  display: block;
+  min-height: 34px;
+  margin-bottom: 8px;
+  padding: .25rem .7rem;
+  border: 2px solid #fff;
+  border-radius: .6rem;
+  background: var(--black-soft);
+  color: #fff;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(10,9,8,.35);
+  cursor: pointer;
+}
+
+.map-truck::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 7px solid transparent;
+  border-top-color: var(--black-soft);
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+
+.map-truck[aria-pressed="true"] { background: var(--gold-400); color: var(--ink); }
+.map-truck[aria-pressed="true"]::after { border-top-color: var(--gold-400); }
+
+.coop { padding: 1rem 0; }
+.coop .panel-search { margin-bottom: .5rem; }
+.coop-access { max-width: 420px; padding: 1.2rem 0; }
+.coop-access > p { margin: 0 0 1rem; }
+.coop-access .btn + p { margin-top: 1rem; }
+.coop-detail p { margin: 0 0 .8rem; overflow-wrap: anywhere; }
+.coop-photos { display: flex; gap: .6rem; margin-bottom: 1rem; overflow-x: auto; }
+.coop-photos img { height: 170px; max-width: 100%; border-radius: .6rem; object-fit: cover; }
+
+@media (max-width: 600px) {
+  .map-canvas { height: 40dvh; }
+}

@@ -169,12 +169,32 @@
     agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
   });
 
+  SECCIONES.ubicacion = TracPremiumUbicacion({
+    el, button, api, unir,
+    ventana: (...args) => abrir(...args),
+    // Actualización sola, cada minuto: no se lee en voz alta ni le saca el foco a nadie.
+    reemplazar: (nuevos) => {
+      if (!registros) return;
+      registros = nuevos;
+      $("list").setAttribute("aria-live", "off");
+      if (!$("list").contains(document.activeElement)) pintarLista();
+      $("addBtn").hidden = !hayAccion();
+    },
+  });
+
+  SECCIONES.cooperativo = TracPremiumCooperativo({
+    el, button, api, unir, conBoton,
+    ventana: (...args) => abrir(...args),
+    recargar: () => cargar(),
+  });
+
   let clave;
   let filtro;
   let registros = null;
   let sucioPagina = false; // formulario a página completa con datos sin guardar
 
   const seccion = () => SECCIONES[clave];
+  const hayAccion = () => !seccion().accionPosible || seccion().accionPosible(registros);
 
   // ---------- Documentos: textos ----------
 
@@ -210,7 +230,7 @@
 
     if (visibles.length === 0) {
       const vacio = el("div", { class: "panel-empty" }, el("p", {}, registros.length ? "No hay resultados." : actual.vacio));
-      if (!registros.length) vacio.append(button(actual.agregar, agregar));
+      if (!registros.length && !actual.accion) vacio.append(button(actual.agregar, agregar));
       $("list").replaceChildren(vacio);
       return;
     }
@@ -256,6 +276,11 @@
   const cargar = async () => {
     const pedida = window.location.hash;
     try {
+      if (seccion().vista) {
+        const vista = await seccion().vista();
+        if (pedida === window.location.hash) $("list").replaceChildren(vista);
+        return;
+      }
       const data = await api("GET", seccion().path);
       if (pedida !== window.location.hash) return; // cambió de sección mientras cargaba
       registros = data[clave];
@@ -267,7 +292,7 @@
         $("list").replaceChildren(contenido);
         return;
       }
-      $("addBtn").hidden = false;
+      $("addBtn").hidden = !hayAccion();
       pintarLista();
       if (seccion().alMostrar) seccion().alMostrar();
     } catch (error) {
@@ -289,16 +314,21 @@
     filtro = seccion().filtros ? seccion().filtros[0] : null;
     $("filters").hidden = true;
     $("title").textContent = seccion().titulo;
-    $("addBtn").textContent = seccion().agregar;
+    $("subtitle").textContent = seccion().bajada || "";
+    $("subtitle").hidden = !seccion().bajada;
+    $("addBtn").textContent = seccion().agregar || "";
     $("addBtn").hidden = true;
     $("selfBtn").hidden = true;
     $("search").value = "";
-    $("search").placeholder = seccion().buscar;
+    $("search").placeholder = seccion().buscar || "";
     $("searchBox").hidden = true;
     document.querySelectorAll(".panel-tabs a").forEach((link) => {
-      if (link.hash === "#" + clave) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
+      if (link.hash === "#" + clave) {
+        link.setAttribute("aria-current", "page");
+        link.scrollIntoView({ block: "nearest", inline: "nearest" }); // en el celular no entran todas
+      } else link.removeAttribute("aria-current");
     });
+    $("list").setAttribute("aria-live", "polite");
     $("list").replaceChildren(el("p", { class: "panel-empty muted" }, "Cargando…"));
     return cargar();
   };
@@ -395,7 +425,8 @@
   };
 
   const agregar = () => {
-    if (seccion().pagina) window.location.hash = clave + "/nuevo";
+    if (seccion().accion) seccion().accion(registros);
+    else if (seccion().pagina) window.location.hash = clave + "/nuevo";
     else abrirFicha();
   };
 

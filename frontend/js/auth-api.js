@@ -93,6 +93,10 @@
         });
       });
     },
+    // Fotos públicas: la API las da como "/api/…" o ya con el dominio.
+    assetUrl: function (url) {
+      return /^https?:/.test(url) ? url : API_BASE_URL + url.replace(/^\/api/, "");
+    },
     getErrorMessage: getErrorMessage,
   };
 })(window);
