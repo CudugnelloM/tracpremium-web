@@ -188,6 +188,18 @@
     recargar: () => cargar(),
   });
 
+  SECCIONES.inicio = TracPremiumInicio({
+    el, button, api, unir, avisar, conBoton,
+    viajes: SECCIONES.viajes.paraInicio,
+    ubicacion: SECCIONES.ubicacion,
+    resumenDocumentos: (resumen) => resumenDocumentos(resumen),
+    bajada: (texto) => {
+      if (clave !== "inicio") return; // cambió de sección mientras cargaba
+      $("subtitle").textContent = texto;
+      $("subtitle").hidden = false;
+    },
+  });
+
   let clave;
   let filtro;
   let registros = null;
@@ -278,7 +290,9 @@
     try {
       if (seccion().vista) {
         const vista = await seccion().vista();
-        if (pedida === window.location.hash) $("list").replaceChildren(vista);
+        if (pedida !== window.location.hash) return;
+        $("addBtn").hidden = !seccion().accion;
+        $("list").replaceChildren(vista);
         return;
       }
       const data = await api("GET", seccion().path);
@@ -309,7 +323,7 @@
 
   const mostrarSeccion = () => {
     const pedida = window.location.hash.slice(1).split("/")[0];
-    clave = Object.hasOwn(SECCIONES, pedida) ? pedida : "viajes";
+    clave = Object.hasOwn(SECCIONES, pedida) ? pedida : "inicio";
     registros = null;
     filtro = seccion().filtros ? seccion().filtros[0] : null;
     $("filters").hidden = true;
@@ -329,6 +343,7 @@
       } else link.removeAttribute("aria-current");
     });
     $("list").setAttribute("aria-live", "polite");
+    $("list").classList.toggle("panel-card", !seccion().suelta);
     $("list").replaceChildren(el("p", { class: "panel-empty muted" }, "Cargando…"));
     return cargar();
   };
@@ -616,7 +631,7 @@
   window.addEventListener("hashchange", () => {
     if (window.location.hash === hashActual) return;
     if (sucioPagina && !window.confirm("El viaje no está guardado. ¿Salir igual?")) {
-      window.history.pushState(null, "", hashActual || "#viajes");
+      window.history.pushState(null, "", hashActual || "#inicio");
       return;
     }
     sucioPagina = false;

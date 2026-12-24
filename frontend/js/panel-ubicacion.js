@@ -326,6 +326,7 @@ window.TracPremiumUbicacion = (panel) => {
     buscar: "Matrícula, chofer o lugar",
     vacio: "No hay camiones en viaje. Cuando marques la salida de un viaje, vas a ver acá dónde está.",
     path: PATH,
+    senal,
     nombre: camion,
     detalle: (viaje) => unir(viaje.chofer && viaje.chofer.nombre, viaje.remolque, recorrido(viaje)),
     fila,

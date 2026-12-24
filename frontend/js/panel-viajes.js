@@ -401,6 +401,7 @@ window.TracPremiumViajes = (panel) => {
     vacio: "Todavía no hay viajes. Cargá uno de un cliente tuyo, o van a aparecer acá los que te asignen en TracPremium.",
     path: PATH,
     nombre: recorrido,
+    paraInicio: { path: PATH, nombre: recorrido, estado, periodo, documentos: documentos.resumen, ranura: nombreRanura, asignar: abrirAsignacion },
     detalle: buscable,
     filtros: [
       { nombre: "Activos", incluye: (viaje) => viaje.estado !== "terminado" },

@@ -353,3 +353,27 @@
   white-space: nowrap;
   transform: translateX(-50%);
 }
+
+/* ---------- Inicio ---------- */
+
+.home { display: grid; gap: 1.25rem; }
+.home-trip { padding: 1.2rem 0; }
+.home-status { flex: 1 1 260px; }
+.home-trip .panel-row-actions { flex: 0 0 205px; justify-content: flex-end; }
+.home-more { margin: 0; padding: 1rem 0; border-top: 1px solid var(--border); }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem; }
+.home-card { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; padding: 1.3rem 1.4rem; }
+.home-card h2 { margin: 0; font-size: 1.25rem; }
+.home-card p { margin: 0; overflow-wrap: anywhere; }
+.home-card .btn { margin-top: auto; }
+.home-count { font-size: 1.9rem; }
+.home-coop {
+  min-height: 220px;
+  border-radius: 1rem;
+  background: linear-gradient(rgba(10,9,8,.74), rgba(10,9,8,.74)), url("../img/bg_tracoop.jpg") center 25% / cover;
+  color: #fff;
+}
+
+@media (max-width: 560px) {
+  .home-trip .panel-row-actions { flex: 1 1 100%; justify-content: flex-start; }
+}
