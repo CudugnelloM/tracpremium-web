@@ -276,7 +276,7 @@ window.TracPremiumUbicacion = (panel) => {
           }
         }
         const rotulos = objeto.getStyle().layers.find((capa) => capa.type === "symbol");
-        objeto.addSource("recorridos", { type: "geojson", attribution: "Recorridos © HERE", data: { type: "FeatureCollection", features: [] } });
+        objeto.addSource("recorridos", { type: "geojson", attribution: '<a href="https://www.geoapify.com/" target="_blank" rel="noopener">Recorridos: Geoapify</a>', data: { type: "FeatureCollection", features: [] } });
         objeto.addLayer({
           id: "recorridos",
           type: "line",
