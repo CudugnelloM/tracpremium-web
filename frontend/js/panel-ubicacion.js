@@ -174,7 +174,7 @@ window.TracPremiumUbicacion = (panel) => {
         container: lienzo,
         style: ESTILO,
         bounds: limites,
-        fitBoundsOptions: { padding: { top: 70, bottom: 40, left: 60, right: 60 }, maxZoom: 11 },
+        fitBoundsOptions: { padding: { top: 70, bottom: 40, left: 60, right: 100 }, maxZoom: 11 },
         attributionControl: { compact: false },
         dragRotate: false,
         pitchWithRotate: false,
@@ -182,6 +182,14 @@ window.TracPremiumUbicacion = (panel) => {
       });
       objeto.touchZoomRotate.disableRotation();
       objeto.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      objeto.once("style.load", () => {
+        // El estilo trae los nombres en inglés.
+        for (const { id, layout } of objeto.getStyle().layers) {
+          if (layout && JSON.stringify(layout["text-field"] || "").includes("name")) {
+            objeto.setLayoutProperty(id, "text-field", ["coalesce", ["get", "name:es"], ["get", "name"]]);
+          }
+        }
+      });
       objeto.once("load", () => { aviso.hidden = true; });
       // Un mosaico suelto que falla no importa; sin el estilo no hay mapa.
       objeto.on("error", () => { if (!objeto.isStyleLoaded() && !aviso.hidden) fallar(); });
