@@ -161,8 +161,10 @@
   SECCIONES.viajes = TracPremiumViajes({
     el, button, api, unir, numero, paraBuscar, avisar, conBoton,
     ventana: (...args) => abrir(...args),
+    verArchivo: (...args) => verArchivo(...args),
+    archivo: (url) => TracPremiumAuthAPI.getFile(url, session.token),
     cerrarVentana: () => cerrar(),
-    recargar: () => cargar(),
+    recargar: async () => { await cargar(); return registros; },
     marcarCambios: (valor) => { sucioPagina = valor; },
     agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
   });

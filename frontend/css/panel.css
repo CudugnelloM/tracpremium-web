@@ -260,3 +260,17 @@
 }
 
 .trip-axles { margin: 0 0 .9rem; }
+
+.trip-docs { margin: 0 0 .9rem; font-size: .95rem; }
+.dialog-ok { margin: 0 0 1rem; padding: .7rem .9rem; border-radius: .7rem; background: #fbf0d0; }
+.connect { margin-top: 1rem; padding: 1.1rem; border: 1px solid var(--border); border-radius: .9rem; }
+.connect p { margin: .3rem 0 1rem; }
+.connect-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin: 1.2rem 0 0; }
+.panel-dialog .dialog-actions { margin-top: 1rem; }
+.panel-dialog .panel-row-main p { margin: .3rem 0 0; font-size: .95rem; }
+.print-frame { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; }
+
+/* El celular no imprime desde una página: ahí se descarga. */
+@media (hover: none) and (pointer: coarse) {
+  .only-desktop { display: none; }
+}

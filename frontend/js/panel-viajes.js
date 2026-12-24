@@ -33,6 +33,8 @@ window.TracPremiumViajes = (panel) => {
   const textoAdr = ({ un, nombre, clase, grupo }) =>
     "Mercancía peligrosa" + (un ? ": UN " + un + ", " + nombre + ", clase " + clase + (grupo ? ", grupo " + grupo : "") : "");
 
+  const documentos = window.TracPremiumDocumentos({ ...panel, recorrido });
+
   // ---------- Elegir de una lista (chofer, vehículo, cliente) ----------
 
   const elegir = ({ titulo, bajada, opciones, alElegir, vacio, extra }) => {
@@ -106,6 +108,13 @@ window.TracPremiumViajes = (panel) => {
     await panel.recargar();
   };
 
+  // Se avisa, pero no se traba: puede llevar el documento hecho por otra vía.
+  const marcarSalida = (viaje) => async () => {
+    const tipo = DOCUMENTOS[viaje.tipo_documento];
+    if (documentos.sinListo(viaje).length && !window.confirm("Falta el " + tipo + " de este viaje y el camión tiene que llevarlo desde que sale. ¿Marcar la salida igual?")) return;
+    await cambiarEstado(viaje, "/salida", "Viaje en curso.")();
+  };
+
   const filaCarga = (carga) => el("li", {},
     el("div", {},
       el("strong", {}, carga.cliente.razon_social),
@@ -141,7 +150,7 @@ window.TracPremiumViajes = (panel) => {
     const acciones = el("div", { class: "panel-row-actions" });
     if (propio && viaje.estado === "planificado") {
       if (!viaje.falta.length) {
-        acciones.append(accion("Marcar salida", "Guardando…", cambiarEstado(viaje, "/salida", "Viaje en curso."), "btn-primary"));
+        acciones.append(accion("Marcar salida", "Guardando…", marcarSalida(viaje), "btn-primary"));
       }
       const editar = button("Editar", () => { window.location.hash = "viajes/" + viaje.ref; });
       editar.setAttribute("aria-label", "Editar viaje " + recorrido(viaje));
@@ -150,6 +159,10 @@ window.TracPremiumViajes = (panel) => {
     if (propio && viaje.estado === "en_curso") {
       acciones.append(accion("Marcar entregado", "Guardando…", cambiarEstado(viaje, "/entrega", "Viaje terminado."), "btn-primary"));
     }
+    const [textoDocumentos, claseDocumentos] = documentos.resumen(viaje);
+    const verDocumentos = accion("Documentos", "Abriendo…", () => documentos.abrir(viaje));
+    verDocumentos.setAttribute("aria-label", "Documentos del viaje " + recorrido(viaje));
+    acciones.append(verDocumentos);
     return el("article", { class: "trip" },
       el("div", { class: "trip-head" },
         el("div", { class: "panel-row-main" },
@@ -164,7 +177,8 @@ window.TracPremiumViajes = (panel) => {
       el("div", { class: "trip-slots" }, ranura(viaje, "chofer"), ranura(viaje, "vehiculo"),
         (viaje.remolque_posible || viaje.remolque) && ranura(viaje, "remolque")),
       ejes(viaje) && el("p", { class: "trip-axles muted" }, ejes(viaje)),
-      acciones.children.length > 0 && acciones);
+      el("p", { class: "trip-docs " + claseDocumentos }, textoDocumentos),
+      acciones);
   };
 
   // ---------- Formulario ----------
@@ -324,7 +338,9 @@ window.TracPremiumViajes = (panel) => {
     });
 
     const cancelar = viaje && button("Cancelar viaje", () => {
-      if (!window.confirm("¿Cancelar este viaje? Se saca de la lista.")) return;
+      const emitidos = viaje.documentos.map((doc) => doc.numero).filter(Boolean);
+      if (!window.confirm("¿Cancelar este viaje? Se saca de la lista."
+        + (emitidos.length ? " Lo ya emitido (" + emitidos.join(", ") + ") sigue en TracDeCA: avisale al chofer que no lo use." : ""))) return;
       conBoton(cancelar, "Cancelando…", async () => {
         await api("DELETE", PATH + "/" + viaje.ref);
         volver("Viaje cancelado.");

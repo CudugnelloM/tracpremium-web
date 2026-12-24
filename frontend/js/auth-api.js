@@ -85,12 +85,12 @@
     // Los archivos privados piden la sesión: se bajan con el token y se abren desde memoria.
     getFile: function (url, token) {
       return send("GET", url.replace(/^\/api/, ""), undefined, token).then(function (response) {
-        if (!response.ok) {
-          var error = new Error("No pudimos abrir el archivo.");
+        if (response.ok) return response.blob();
+        return response.json().catch(function () { return null; }).then(function (data) {
+          var error = new Error(getErrorMessage(data, "No pudimos abrir el archivo."));
           error.status = response.status;
           throw error;
-        }
-        return response.blob();
+        });
       });
     },
     getErrorMessage: getErrorMessage,
