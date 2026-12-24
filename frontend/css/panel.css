@@ -127,6 +127,8 @@
 
 .muted { color: var(--muted); font-size: .93rem; }
 .is-bad { color: #96271f; }
+.date-alert { grid-column: 1 / -1; margin: 0 0 1rem; font-weight: 600; }
+.date-alert:empty { display: none; }
 .is-warn { color: #7a5605; }
 .panel-empty { padding: 2rem 0; text-align: center; }
 .panel-empty p { margin: 0 0 1rem; }

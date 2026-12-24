@@ -137,6 +137,7 @@ window.TracPremiumViajes = (panel) => {
       el("ol", {}, ...orden.pasos.map(({ carga, baja }, indice) => el("li", {},
         el("strong", {}, nombre(carga)),
         el("span", { class: "muted" }, unir(lugar(indice), "se descarga " + baja + ".ª, " + momento(carga.descarga_en)))))),
+      orden.reordena && el("p", { class: "muted" }, "Las que se cargan el mismo día en el mismo lugar se ordenan por la descarga, aunque anotes otra hora de carga."),
       ...orden.tapan.map(({ encima, tapadas }) => el("p", { class: "is-warn" },
         nombre(encima) + " sube después, pero baja más tarde: va a tapar a " + tapadas.map(nombre).join(" y a ")
           + ". Cargala antes, o tené en cuenta que habrá que moverla.")),
@@ -303,6 +304,12 @@ window.TracPremiumViajes = (panel) => {
           casilla("c" + n + "-prioritaria", "Es prioritaria", carga.prioritaria),
           casilla("c" + n + "-adr", "Es mercancía peligrosa (ADR)", carga.adr, (event) => { datosAdr.hidden = !event.target.checked; })),
         datosAdr, quitar);
+      const bajada = caja.querySelector('[data-campo="descarga_en"]');
+      bajada.closest(".form-field").after(el("p", { class: "is-bad date-alert", id: bajada.id + "-aviso", role: "status" }));
+      bajada.setAttribute("aria-describedby", bajada.id + "-aviso");
+      caja.addEventListener("focusout", (event) => {
+        if (["carga_en", "descarga_en"].includes(event.target.dataset.campo)) revisarFechas(caja);
+      });
       cargas.append(caja);
       return caja;
     };
@@ -314,10 +321,23 @@ window.TracPremiumViajes = (panel) => {
         const valor = (nombre) => caja.querySelector('[data-campo="' + nombre + '"]').value.trim();
         return {
           cliente: caja.cliente || { razon_social: "Carga " + (indice + 1) },
-          carga_en: valor("carga_en"), descarga_en: valor("descarga_en"), destino: valor("destino"),
+          carga_en: valor("carga_en"), descarga_en: valor("descarga_en"), origen: valor("origen"), destino: valor("destino"),
         };
       }));
       orden.replaceChildren(...(vista ? [vista] : []));
+    };
+
+    const fechasAlReves = (carga_en, descarga_en) => carga_en && descarga_en && descarga_en <= carga_en
+      ? "descarga el " + momento(descarga_en) + ", pero recién se carga el " + momento(carga_en) + ". Corregí una de las dos fechas." : "";
+
+    // Al salir del campo, para no avisar con la fecha a medio escribir.
+    const revisarFechas = (caja) => {
+      const [sube, baja] = ["carga_en", "descarga_en"].map((nombre) => caja.querySelector('[data-campo="' + nombre + '"]'));
+      const texto = fechasAlReves(sube.value, baja.value);
+      const aviso = caja.querySelector(".date-alert");
+      aviso.textContent = texto && texto[0].toUpperCase() + texto.slice(1);
+      if (texto) baja.setAttribute("aria-invalid", "true");
+      else baja.removeAttribute("aria-invalid");
     };
 
     const numerar = () => cajas().forEach((caja, indice, todas) => {
@@ -353,7 +373,7 @@ window.TracPremiumViajes = (panel) => {
         else datos[nombre] = valor;
       });
       if (datos.descarga_en <= datos.carga_en) {
-        falla("la descarga tiene que ser después de la carga.", caja.querySelector('[data-campo="descarga_en"]'));
+        falla(fechasAlReves(datos.carga_en, datos.descarga_en), caja.querySelector('[data-campo="descarga_en"]'));
       }
       return datos;
     };
@@ -394,6 +414,13 @@ window.TracPremiumViajes = (panel) => {
 
     form.addEventListener("input", (event) => {
       event.target.removeAttribute("aria-invalid");
+      const { campo: nombre } = event.target.dataset;
+      // Si ya estaba avisado, el aviso se va en cuanto queda bien.
+      if (["carga_en", "descarga_en"].includes(nombre)) {
+        const caja = event.target.closest("fieldset");
+        if (caja.querySelector(".date-alert").textContent) revisarFechas(caja);
+      }
+      mostrarError("");
       pintarOrden();
       panel.marcarCambios(true);
     });
