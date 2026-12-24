@@ -177,6 +177,7 @@ window.TracPremiumViajes = (panel) => {
       el("div", { class: "trip-slots" }, ranura(viaje, "chofer"), ranura(viaje, "vehiculo"),
         (viaje.remolque_posible || viaje.remolque) && ranura(viaje, "remolque")),
       ejes(viaje) && el("p", { class: "trip-axles muted" }, ejes(viaje)),
+      panel.costos.linea(viaje, recorrido(viaje)),
       el("p", { class: "trip-docs " + claseDocumentos }, textoDocumentos),
       acciones);
   };
@@ -408,6 +409,7 @@ window.TracPremiumViajes = (panel) => {
       { nombre: "Sin asignar", incluye: (viaje) => viaje.estado === "planificado" && viaje.falta.length > 0 },
       { nombre: "En curso", incluye: (viaje) => viaje.estado === "en_curso" },
       { nombre: "Terminados", incluye: (viaje) => viaje.estado === "terminado" },
+      { nombre: "Terminados sin costos", clave: "sin-costos", incluye: (viaje) => viaje.estado === "terminado" && !viaje.costos },
     ],
     alMostrar: () => {
       if (pendiente) avisar(pendiente);

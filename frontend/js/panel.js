@@ -107,6 +107,7 @@
         { name: "altura_m", label: "Alto (m)", number: [1, 10], step: "0.01", third: true },
         { name: "ancho_m", label: "Ancho (m)", number: [1, 5], step: "0.01", third: true },
         { name: "largo_m", label: "Largo (m)", number: [1, 30], step: "0.01", third: true },
+        { name: "consumo_l100km", label: "Consumo (litros cada 100 km)", number: [1, 99.9], step: "0.1", optional: true, full: true, oculto: (form) => esRemolque(form.tipo_vehiculo.value) },
       ],
     },
     choferes: {
@@ -157,9 +158,18 @@
     },
   };
 
+  const costos = TracPremiumCostos({
+    el, button, api, unir, numero, avisar, conBoton,
+    ventana: (...args) => abrir(...args),
+    cerrarVentana: () => cerrar(),
+    marcarVentana: (valor) => { sucio = valor; },
+    recargar: () => cargar(),
+  });
+  SECCIONES.metricas = costos.seccion;
+
   // Viajes tiene su propia lista y formulario: ver panel-viajes.js.
   SECCIONES.viajes = TracPremiumViajes({
-    el, button, api, unir, numero, paraBuscar, avisar, conBoton,
+    el, button, api, unir, numero, paraBuscar, avisar, conBoton, costos,
     ventana: (...args) => abrir(...args),
     verArchivo: (...args) => verArchivo(...args),
     archivo: (url) => TracPremiumAuthAPI.getFile(url, session.token),
@@ -191,6 +201,7 @@
   SECCIONES.inicio = TracPremiumInicio({
     el, button, api, unir, avisar, conBoton,
     viajes: SECCIONES.viajes.paraInicio,
+    costos,
     ubicacion: SECCIONES.ubicacion,
     resumenDocumentos: (resumen) => resumenDocumentos(resumen),
     bajada: (texto) => {
@@ -299,7 +310,8 @@
       if (pedida !== window.location.hash) return; // cambió de sección mientras cargaba
       registros = data[clave];
       const subpagina = window.location.hash.split("/")[1];
-      if (subpagina && seccion().pagina) {
+      const esFiltro = (seccion().filtros || []).some((opcion) => opcion.clave === subpagina);
+      if (subpagina && seccion().pagina && !esFiltro) {
         const { titulo, contenido } = await seccion().pagina(subpagina, registros);
         if (pedida !== window.location.hash) return;
         $("title").textContent = titulo;
@@ -325,7 +337,9 @@
     const pedida = window.location.hash.slice(1).split("/")[0];
     clave = Object.hasOwn(SECCIONES, pedida) ? pedida : "inicio";
     registros = null;
-    filtro = seccion().filtros ? seccion().filtros[0] : null;
+    const subpagina = window.location.hash.split("/")[1];
+    const filtros = seccion().filtros;
+    filtro = filtros ? filtros.find((opcion) => opcion.clave && opcion.clave === subpagina) || filtros[0] : null;
     $("filters").hidden = true;
     $("title").textContent = seccion().titulo;
     $("subtitle").textContent = seccion().bajada || "";
@@ -422,6 +436,7 @@
   const primerError = (campos, form) => {
     for (const campo of campos) {
       const control = form[campo.name];
+      if (campo.oculto && campo.oculto(form)) continue;
       const valor = control.value.trim();
       let error = "";
       if (!valor && !control.validity.badInput) {
@@ -480,7 +495,10 @@
     }
     acciones.append(guardar);
 
-    const form = el("form", { novalidate: true, oninput: () => { sucio = true; } },
+    const ajustarCampos = () => actual.campos.forEach((campo) => {
+      if (campo.oculto) form[campo.name].closest(".form-field").hidden = campo.oculto(form);
+    });
+    const form = el("form", { novalidate: true, oninput: () => { sucio = true; ajustarCampos(); } },
       el("div", { class: "dialog-grid" }, ...actual.campos.map((campo) => crearCampo(campo, registro))),
       error, acciones);
 
@@ -495,7 +513,7 @@
         problema.control.focus();
         return;
       }
-      const datos = Object.fromEntries(actual.campos.map((campo) => [campo.name, form[campo.name].value.trim()]));
+      const datos = Object.fromEntries(actual.campos.map((campo) => [campo.name, campo.oculto && campo.oculto(form) ? "" : form[campo.name].value.trim()]));
       if (registro && cual === "vehiculos") OCULTOS_VEHICULO.forEach((campo) => { datos[campo] = registro[campo]; });
 
       conBoton(guardar, "Guardando…", async () => {
@@ -510,6 +528,7 @@
       }).catch((fallo) => mostrarError(fallo.message));
     });
 
+    ajustarCampos();
     sucio = false;
     abrir(registro ? actual.editar : actual.agregar, registro && cual === "choferes" ? "" : actual.nota, form);
     form.elements[0].focus();

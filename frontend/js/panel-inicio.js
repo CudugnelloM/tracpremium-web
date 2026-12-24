@@ -1,6 +1,6 @@
 // Sección Inicio del panel: lo que está pasando y lo que falta resolver, con datos de las demás secciones.
 window.TracPremiumInicio = (panel) => {
-  const { el, button, api, unir, avisar, conBoton, viajes, ubicacion } = panel;
+  const { el, button, api, unir, avisar, conBoton, viajes, costos, ubicacion } = panel;
   const VISIBLES = 5;
   const RANURAS = ["chofer", "vehiculo", "remolque"];
 
@@ -50,7 +50,8 @@ window.TracPremiumInicio = (panel) => {
       el("div", { class: "home-status" },
         el("span", { class: "badge " + claseEstado }, estado),
         el("span", { class: "signal " + claseSenal }, senal),
-        documentos && el("span", { class: "signal " + claseDocumentos }, documentos)),
+        documentos && el("span", { class: "signal " + claseDocumentos }, documentos),
+        viaje.costos && el("span", { class: "signal " + (viaje.costos.resultado < 0 ? "is-bad" : "muted") }, costos.resultado(viaje.costos.resultado))),
       el("div", { class: "panel-row-actions" }, accion(viaje, ubicado && ubicado.posicion)));
   };
 
