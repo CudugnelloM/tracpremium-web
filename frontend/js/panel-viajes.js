@@ -128,6 +128,13 @@ window.TracPremiumViajes = (panel) => {
       cambiar);
   };
 
+  // Ejes del conjunto que sale a la ruta: se suman recién cuando está completo.
+  const ejes = ({ vehiculo, remolque, falta }) => {
+    if (!vehiculo || !vehiculo.ejes || falta.includes("remolque")) return "";
+    if (!remolque) return vehiculo.ejes + " ejes";
+    return remolque.ejes ? "Conjunto de " + (vehiculo.ejes + remolque.ejes) + " ejes (" + vehiculo.ejes + " + " + remolque.ejes + ")" : "";
+  };
+
   const fila = (viaje) => {
     const [texto, clase] = estado(viaje);
     const propio = viaje.origen === "propio";
@@ -156,6 +163,7 @@ window.TracPremiumViajes = (panel) => {
       el("ul", { class: "trip-loads" }, ...viaje.cargas.map(filaCarga)),
       el("div", { class: "trip-slots" }, ranura(viaje, "chofer"), ranura(viaje, "vehiculo"),
         (viaje.remolque_posible || viaje.remolque) && ranura(viaje, "remolque")),
+      ejes(viaje) && el("p", { class: "trip-axles muted" }, ejes(viaje)),
       acciones.children.length > 0 && acciones);
   };
 

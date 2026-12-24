@@ -258,3 +258,5 @@
 @media (max-width: 560px) {
   .load .is-third { grid-column: 1 / -1; }
 }
+
+.trip-axles { margin: 0 0 .9rem; }
