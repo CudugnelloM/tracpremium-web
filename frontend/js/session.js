@@ -3,6 +3,7 @@
   var KEY = "tracpremium.session";
   var ROLE_LABELS = {
     dueno_nave: "Dueño de nave",
+    nave: "Dueño de nave",
     generador: "Cargador",
     transportista: "Transportista",
   };
@@ -31,6 +32,13 @@
       } catch (parseError) {
         return null;
       }
+    },
+    // Página de entrada según el rol: el transportista y el dueño de nave van a su panel.
+    homeUrl: function () {
+      var session = this.get();
+      if (session && session.rol === ROLE_LABELS.transportista) return "./panel.html";
+      if (session && session.rol === ROLE_LABELS.dueno_nave) return "./panel-nave.html";
+      return "./cuenta.html";
     },
     clear: function () {
       sessionStorage.removeItem(KEY);

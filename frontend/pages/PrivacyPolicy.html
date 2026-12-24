@@ -32,7 +32,7 @@
   </header>
   <main class="legal-shell">
     <div class="document-tools">
-      <span>Last updated: 2026-07-28</span>
+      <span>Last updated: 2026-12-24</span>
       <a class="language-switch" hreflang="es" lang="es" href="./PoliticasDePrivacidad.html">Español</a>
     </div>
     <article class="legal-document">
@@ -51,12 +51,15 @@
 </section>
 <section>
 <h2>3. Professional verification, vehicles, loads and warehouses</h2>
-<ul><li>Verification selfie or photograph; ID card, foreigner ID, passport; driving licence; professional competence, transport, tachograph, ADR, ATP and equivalent documents.</li><li>Licence plate, make, model, type, capacity, dimensions, trailer, technical documents, roadworthiness, insurance, availability and operating areas.</li><li>Origin, destination, collection, delivery, dates, goods, weight, volume, pallets, requirements, bids, bookings, assignments, incidents, QR, waybills, proof and trip history.</li><li>Warehouse address, location, title or authority, photographs, capacity, area, licences, insurance, certificates, availability and bookings.</li><li>Full official documents are not displayed publicly. If a selfie is technically processed to uniquely identify a person, biometric data is processed and a separate notice will explain the Article 9 GDPR condition and safeguards.</li></ul>
+<ul><li>Verification selfie or photograph; ID card, foreigner ID, passport; driving licence; professional competence, transport, tachograph, ADR, ATP and equivalent documents.</li><li>Licence plate, make, model, type, capacity, dimensions, trailer, technical documents, roadworthiness, insurance, availability and operating areas.</li><li>Origin, destination, collection, delivery, dates, goods, weight, volume, pallets, requirements, bids, bookings, assignments, incidents, QR, waybills, proof and trip history.</li><li>Warehouse address, location, title or authority, photographs, capacity, area, licences, insurance, certificates, availability and bookings.</li><li>In a haulage company’s panel: drivers (name, tax ID, email, telephone and their documents with expiry dates), vehicles and trailers, clients (name or company name, tax ID, address, email and telephone), loading and unloading places, consignees, trips, transport documents, amounts charged and costs.</li><li>In a warehouse owner’s panel: dimensions and layout, prices, payment methods, expenses, occupied space, goods, dock, dates, recorded payments and arrival alerts for each booking.</li><li>Full official documents are not displayed publicly. If a selfie is technically processed to uniquely identify a person, biometric data is processed and a separate notice will explain the Article 9 GDPR condition and safeguards.</li></ul>
 </section>
 <section>
 <h2>4. Location</h2>
 <p>We may process approximate or precise location to show nearby resources, confirm collection or delivery points, calculate routes, navigate, track active trips, document incidents, publish geolocated contributions and provide safety or SOS features.</p>
-<p>Precise background location is collected only when the user activates a feature that needs it and the operating system grants the relevant permission. Tracking must stop when the trip ends, the feature is disabled or the data is no longer needed.</p>
+<p>Except for the session tracking described in the next paragraph, precise background location is collected only when the user activates a feature that needs it and the operating system grants the relevant permission. Tracking must stop when the trip ends, the feature is disabled or the data is no longer needed.</p>
+<p>If you grant the “Allow all the time” location permission, TracPremium collects and stores your location approximately every 10 minutes while you are signed in, even when the app is closed or not in use and even if you have no active trip. We use it to alert you to nearby SOS alerts. During navigation or an active trip, the frequency is higher. You can stop it by removing the permission in your phone settings or by signing out.</p>
+<p>If you drive for a company that uses the TracPremium panel, that company can see your latest position on a map while you have a trip in progress, from departure onwards. Before departure and once the trip ends, the panel stops showing it.</p>
+<p>If your trip has a space booking at a warehouse, the warehouse owner sees the position of the truck and the remaining distance from the moment the booking is marked as on its way until its entry is recorded. The owner also receives an alert when the truck is near and another when it arrives.</p>
 <p>Location is not sold or used for personalised advertising. Withdrawing permission may disable nearby results, navigation, tracking or SOS.</p>
 </section>
 <section>
@@ -71,6 +74,7 @@
 <h2>7. Data sources</h2>
 <p>Data may come from the user, their company or representative, other transaction participants, the device and granted permissions, technical or payment providers, lawfully accessible public sources and authorised staff verifying documents or handling incidents.</p>
 <p>A person providing third-party data must have sufficient authority or another legal basis and must inform the third party where required.</p>
+<p>If a haulage company registered you as a driver, client or consignee, your data comes from that company. The company decides which data it enters and why, and it is responsible for informing you, including about the use of geolocation at work (Article 90 of the LOPDGDD). TracPremium processes that data to provide the service to the company. You may contact the company or write to admin@tracpremium.com.</p>
 </section>
 <section>
 <h2>8. Purposes and legal bases</h2>
@@ -80,11 +84,15 @@
 <h2>9. Required data and visibility to users</h2>
 <p>Required fields are identified in each form. Not providing them may prevent account creation or verification, vehicle or warehouse registration, participation in a transaction, tracking or SOS, purchases or document compliance.</p>
 <p>Depending on the feature, other users may see a name, photograph, role, rating, professional information, load or warehouse details, offer or trip status, necessary operational location, sent messages, public contributions or information needed for an alert.</p>
+<ul><li>Your company sees and manages the driver data and documents that it enters or that you upload for it.</li><li>For each booking, a warehouse owner sees the names of the carrier and the driver, a contact telephone number, the licence plate, the goods, the dates and the position described in section 4.</li><li>A carrier looking for space sees the warehouse listing and which parts are occupied, but not who occupies them or with what goods.</li><li>Photographs of a warehouse can be seen without signing in by anyone who has their link.</li></ul>
 <p>Passwords, authentication codes, full official documents and full payment details are not displayed publicly.</p>
 </section>
 <section>
 <h2>10. Providers and recipients</h2>
 <p>We may use Google Cloud Platform for infrastructure and storage; Firebase for notifications and technical services; Google Maps Platform and HERE Technologies for maps, routing and navigation; Stripe and app stores for payments and subscriptions; Vonage or similar communications providers; and email, security, monitoring, diagnostics and support providers.</p>
+<p>We also use Google Gemini to answer the questions you type to TracBot, RevenueCat to manage app store subscriptions, and Expo to deliver notifications and updates. Do not include personal or confidential data in your TracBot questions.</p>
+<p>In the web panel, the map is loaded from OpenFreeMap, which receives your browser’s IP address and the map area you view. To draw the route of a trip we may send Geoapify the loading and unloading addresses or coordinates, without names or driver data, and we keep the result for seven days. Links to Google Maps and WhatsApp share data with those services only if you open them.</p>
+<p>If the company connects its account with TracDeCA, a separate service run by the same owner, we send it the data needed to issue the DeCA or eCMR for each trip: client and its registered address, consignee, the driver’s name, tax ID and telephone, licence plates, goods, places and dates. Those documents are kept in TracDeCA under its own privacy policy. The QR code or link of the DeCA lets anyone who has it download the document.</p>
 <p>Recipients may also include users where necessary for a transaction; confidential advisers; insurers or assistance providers; a buyer in a reorganisation subject to safeguards; and administrative, judicial or law-enforcement authorities where a legal basis exists.</p>
 <p>Providers act in the legal role applicable to them. Processors are bound by contract and may only process documented and necessary data.</p>
 </section>
@@ -95,7 +103,7 @@
 </section>
 <section>
 <h2>12. Retention, erasure and blocking</h2>
-<ul><li>Account and profile: while active and, after closure, only for the time strictly needed to process erasure, subject to data that must be blocked.</li><li>Transactions, contracts, trips, bookings and claims: for the relationship and the statutory limitation periods applying to the transaction or dispute.</li><li>Billing, accounting and tax records: for the periods required by commercial, tax and fraud-prevention law, including lawful interruption or extension.</li><li>Detailed location: only while needed for the trip, safety, an incident or a claim; it is then erased or anonymised.</li><li>Verification documents: while needed to verify requirements and afterwards erased or blocked where a duty or potential liability remains.</li><li>Technical and security logs: for the proportionate period defined in the internal retention schedule according to the risk and purpose.</li><li>Backups: until secure rotation or overwriting, with restricted access and no reuse for ordinary purposes.</li><li>In Spain, erased data that must be retained for potential liabilities is blocked under Article 32 of the LOPDGDD and destroyed when the applicable period ends.</li></ul>
+<ul><li>Account and profile: while active and, after closure, only for the time strictly needed to process erasure, subject to data that must be blocked.</li><li>Transactions, contracts, trips, bookings and claims: for the relationship and the statutory limitation periods applying to the transaction or dispute.</li><li>Billing, accounting and tax records: for the periods required by commercial, tax and fraud-prevention law, including lawful interruption or extension.</li><li>A company’s drivers, clients, places, trips, costs and documents: while its account is active. Removing a driver or client deactivates them but does not erase their data. When the company’s account is deleted, its clients, places, trips, costs and fleet documents are erased; the driver’s account is unlinked and the driver may request its deletion.</li><li>Detailed location: only while needed for the trip, safety, an incident or a claim; it is then erased or anonymised.</li><li>Verification documents: while needed to verify requirements and afterwards erased or blocked where a duty or potential liability remains.</li><li>Technical and security logs: for the proportionate period defined in the internal retention schedule according to the risk and purpose.</li><li>Backups: until secure rotation or overwriting, with restricted access and no reuse for ordinary purposes.</li><li>In Spain, erased data that must be retained for potential liabilities is blocked under Article 32 of the LOPDGDD and destroyed when the applicable period ends.</li></ul>
 </section>
 <section>
 <h2>13. Account deletion</h2>
@@ -127,6 +135,7 @@
 <section>
 <h2>18. Cookies and external services</h2>
 <p>The website must provide a Cookie Policy and consent controls where non-essential cookies or similar technologies are used. Third-party integrations and pages are also governed by their policies where they act as independent controllers.</p>
+<p>When you sign in on the website, we store your session data in your browser, which is needed to keep you signed in. It is erased when you sign out or close the tab. This website does not use advertising or analytics cookies.</p>
 </section>
 <section>
 <h2>19. Changes and contact</h2>

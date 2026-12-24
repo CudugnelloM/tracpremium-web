@@ -43,6 +43,7 @@
           Todavía no verificaste tu correo.
           <a id="verifyLink">Verificar cuenta</a>
         </div>
+        <a class="btn btn-primary btn-block" id="panelLink" hidden>Abrir mi panel</a>
         <div class="notice-card">
           <p>La gestión de cargas, el chat y las notificaciones están en la app de TracPremium.</p>
         </div>
@@ -69,6 +70,8 @@
         document.getElementById("accountRole").textContent = session.rol;
         document.getElementById("accountRoleRow").hidden = false;
       }
+      document.getElementById("panelLink").href = TracPremiumSession.homeUrl();
+      document.getElementById("panelLink").hidden = TracPremiumSession.homeUrl() === "./cuenta.html";
       if (!session.emailVerificado) {
         document.getElementById("verifyLink").href =
           "./verificar.html?email=" + encodeURIComponent(session.email);

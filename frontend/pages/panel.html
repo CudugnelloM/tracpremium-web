@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Panel del transportista en TracPremium.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://cudugnellom.github.io/tracpremium-web/pages/panel.html">
+  <link rel="icon" href="../img/icon.png">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/panel.css">
+  <link rel="stylesheet" href="../css/panel-nave.css">
+  <title>Panel del transportista | TracPremium</title>
+</head>
+<body class="panel" data-panel="./panel.html">
+  <header class="site-header">
+    <div class="panel-top">
+      <a class="brand" href="./panel.html">
+        <img src="../img/icon.png" alt="" width="34" height="34">
+        TracPremium
+      </a>
+      <div class="panel-account">
+        <a href="./cuenta.html" id="accountLink">Mi cuenta</a>
+        <button type="button" id="logoutBtn">Cerrar sesión</button>
+      </div>
+    </div>
+    <nav class="panel-tabs" aria-label="Secciones">
+      <a href="#inicio">Inicio</a>
+      <a href="#viajes">Viajes</a>
+      <a href="#vehiculos">Vehículos</a>
+      <a href="#choferes">Choferes</a>
+      <a href="#clientes">Clientes</a>
+      <a href="#ubicacion">Ubicación</a>
+      <a href="#naves">Naves</a>
+      <a href="#metricas">Métricas</a>
+      <a href="#cooperativo">TracCooperativo</a>
+    </nav>
+  </header>
+
+  <main class="panel-main">
+    <div class="panel-notice" id="notice" role="status" hidden>
+      <span></span>
+      <button type="button">Cerrar</button>
+    </div>
+    <div class="panel-head">
+      <div>
+        <h1 id="title"></h1>
+        <p class="muted" id="subtitle" hidden></p>
+      </div>
+      <div class="panel-row-actions">
+        <button class="btn btn-outline" type="button" id="selfBtn" hidden>Yo también conduzco</button>
+        <button class="btn btn-primary" type="button" id="addBtn"></button>
+      </div>
+    </div>
+    <div class="form-field panel-search" id="searchBox">
+      <label for="search">Buscar</label>
+      <input id="search" type="search" autocomplete="off">
+    </div>
+    <div class="panel-filters" id="filters" role="group" aria-label="Filtrar" hidden></div>
+    <div class="panel-card" id="list" aria-live="polite"></div>
+  </main>
+
+  <dialog class="panel-dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
+
+  <script src="../js/session.js"></script>
+  <script src="../js/auth-api.js"></script>
+  <script src="../js/panel-documentos.js"></script>
+  <script src="../js/panel-costos.js"></script>
+  <script src="../js/panel-lugares.js"></script>
+  <script src="../js/orden-carga.js"></script>
+  <script src="../js/panel-viajes.js"></script>
+  <script src="../js/mapa.js"></script>
+  <script src="../js/panel-ubicacion.js"></script>
+  <script src="../js/nave-plano.js"></script>
+  <script src="../js/panel-reserva-nave.js"></script>
+  <script src="../js/panel-cooperativo.js"></script>
+  <script src="../js/panel-inicio.js"></script>
+  <script src="../js/panel.js"></script>
+</body>
+</html>

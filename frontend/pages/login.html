@@ -85,9 +85,8 @@
   <script src="../js/session.js"></script>
   <script>
     (function () {
-      var ACCOUNT_URL = "./cuenta.html";
       if (TracPremiumSession.get()) {
-        window.location.replace(ACCOUNT_URL);
+        window.location.replace(TracPremiumSession.homeUrl());
         return;
       }
 
@@ -117,7 +116,7 @@
 
       function enter(response) {
         TracPremiumSession.save(response);
-        window.location.assign(ACCOUNT_URL);
+        window.location.assign(TracPremiumSession.homeUrl());
       }
 
       // Deshabilita el botón mientras dura la petición y muestra el error si falla.
