@@ -1,22 +1,11 @@
 // Sección Ubicación: los camiones con un viaje en curso, en una lista y en un mapa.
-// El mapa es MapLibre con los mosaicos de OpenFreeMap (uso comercial permitido, sin clave).
 window.TracPremiumUbicacion = (panel) => {
   const { el, unir, ventana } = panel;
   const PATH = "/transportista/viajes/ubicacion";
-  const ESTILO = "https://tiles.openfreemap.org/styles/liberty";
-  const VENDOR = "../vendor/maplibre/maplibre-gl";
   const CADA_MS = 60000;
   const SENAL_VIEJA_MIN = 30;
 
   const ENCUADRE = { padding: { top: 70, bottom: 45, left: 50, right: 75 }, maxZoom: 11 };
-
-  const TEXTOS_MAPA = {
-    "NavigationControl.ZoomIn": "Acercar",
-    "NavigationControl.ZoomOut": "Alejar",
-    "AttributionControl.ToggleAttribution": "Ver los créditos del mapa",
-    "Map.Title": "Mapa",
-    "Marker.Title": "Camión",
-  };
 
   let mapa = null; // { pintar } mientras la ventana está abierta
 
@@ -83,22 +72,6 @@ window.TracPremiumUbicacion = (panel) => {
   };
 
   // ---------- Mapa ----------
-
-  let libreria = null;
-  // Pesa casi 300 KB: se baja recién cuando alguien abre el mapa.
-  const cargarLibreria = () => {
-    if (!libreria) {
-      libreria = new Promise((resolve, reject) => {
-        document.head.append(
-          el("link", { rel: "stylesheet", href: VENDOR + ".css" }),
-          el("script", { src: VENDOR + ".js", onload: () => resolve(window.maplibregl), onerror: reject }));
-      }).catch((error) => {
-        libreria = null;
-        throw error;
-      });
-    }
-    return libreria;
-  };
 
   const abrirMapa = (viajesIniciales) => {
     let viajes = conSenal(viajesIniciales);
@@ -252,29 +225,12 @@ window.TracPremiumUbicacion = (panel) => {
       if (objeto) objeto.remove();
     }, { once: true });
 
-    cargarLibreria().then((maplibregl) => {
+    TracPremiumMapa.cargar().then((maplibregl) => {
       if (cerrado) return;
       const limites = new maplibregl.LngLatBounds();
       viajes.forEach((viaje) => limites.extend([viaje.posicion.lng, viaje.posicion.lat]));
-      objeto = new maplibregl.Map({
-        container: lienzo,
-        style: ESTILO,
-        bounds: limites,
-        fitBoundsOptions: ENCUADRE,
-        attributionControl: { compact: false },
-        dragRotate: false,
-        pitchWithRotate: false,
-        locale: TEXTOS_MAPA,
-      });
-      objeto.touchZoomRotate.disableRotation();
-      objeto.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      objeto = TracPremiumMapa.crear(maplibregl, { container: lienzo, bounds: limites, fitBoundsOptions: ENCUADRE });
       objeto.once("style.load", () => {
-        // El estilo trae los nombres en inglés.
-        for (const { id, layout } of objeto.getStyle().layers) {
-          if (layout && JSON.stringify(layout["text-field"] || "").includes("name")) {
-            objeto.setLayoutProperty(id, "text-field", ["coalesce", ["get", "name:es"], ["get", "name"]]);
-          }
-        }
         const rotulos = objeto.getStyle().layers.find((capa) => capa.type === "symbol");
         objeto.addSource("recorridos", { type: "geojson", attribution: '<a href="https://www.geoapify.com/" target="_blank" rel="noopener">Recorridos: Geoapify</a>', data: { type: "FeatureCollection", features: [] } });
         objeto.addLayer({

@@ -5,8 +5,9 @@
     window.location.replace("./login.html");
     return;
   }
-  if (TracPremiumSession.homeUrl() !== "./panel.html") {
-    window.location.replace("./cuenta.html");
+  // Cada rol tiene su página: la de otro lo manda a la suya.
+  if (TracPremiumSession.homeUrl() !== document.body.dataset.panel) {
+    window.location.replace(TracPremiumSession.homeUrl());
     return;
   }
 
@@ -49,6 +50,9 @@
   const fecha = (iso) => iso.split("-").reverse().join("/");
   const hoyEnEspana = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
   const numero = (value) => Number(value).toLocaleString("es-ES", { useGrouping: "always" });
+  const euros = (value, decimales = 2) => Number(value).toLocaleString("es-ES", {
+    style: "currency", currency: "EUR", useGrouping: "always", minimumFractionDigits: decimales, maximumFractionDigits: decimales,
+  });
   const unir = (...parts) => parts.filter(Boolean).join(" · ");
   const paraBuscar = (text) => text.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -81,7 +85,7 @@
   ];
   const esRemolque = (tipo) => tipo === "Semirremolque" || tipo === "Remolque";
 
-  const SECCIONES = {
+  const DE_FLOTA = {
     vehiculos: {
       titulo: "Vehículos",
       agregar: "Agregar vehículo",
@@ -158,59 +162,61 @@
     },
   };
 
-  const costos = TracPremiumCostos({
-    el, button, api, unir, numero, avisar, conBoton,
+  // Lo que panel.js les presta a las demás secciones.
+  const utiles = {
+    el, button, api, unir, numero, euros, avisar, conBoton, fecha, hoyEnEspana,
     ventana: (...args) => abrir(...args),
     cerrarVentana: () => cerrar(),
     marcarVentana: (valor) => { sucio = valor; },
-    recargar: () => cargar(),
-  });
-  SECCIONES.metricas = costos.seccion;
-
-  // Viajes tiene su propia lista y formulario: ver panel-viajes.js.
-  SECCIONES.viajes = TracPremiumViajes({
-    el, button, api, unir, numero, paraBuscar, avisar, conBoton, costos,
-    ventana: (...args) => abrir(...args),
-    verArchivo: (...args) => verArchivo(...args),
-    archivo: (url) => TracPremiumAuthAPI.getFile(url, session.token),
-    cerrarVentana: () => cerrar(),
-    recargar: async () => { await cargar(); return registros; },
     marcarCambios: (valor) => { sucioPagina = valor; },
-    agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
-    abrirFicha: (...args) => abrirFicha(...args),
-  });
-
-  SECCIONES.ubicacion = TracPremiumUbicacion({
-    el, button, api, unir,
-    ventana: (...args) => abrir(...args),
-    // Actualización sola, cada minuto: no se lee en voz alta ni le saca el foco a nadie.
-    reemplazar: (nuevos) => {
-      if (!registros) return;
-      registros = nuevos;
-      $("list").setAttribute("aria-live", "off");
-      if (!$("list").contains(document.activeElement)) pintarLista();
-      $("addBtn").hidden = !hayAccion();
-    },
-  });
-
-  SECCIONES.cooperativo = TracPremiumCooperativo({
-    el, button, api, unir, conBoton,
-    ventana: (...args) => abrir(...args),
     recargar: () => cargar(),
-  });
-
-  SECCIONES.inicio = TracPremiumInicio({
-    el, button, api, unir, avisar, conBoton,
-    viajes: SECCIONES.viajes.paraInicio,
-    costos,
-    ubicacion: SECCIONES.ubicacion,
-    resumenDocumentos: (resumen) => resumenDocumentos(resumen),
-    bajada: (texto) => {
-      if (clave !== "inicio") return; // cambió de sección mientras cargaba
-      $("subtitle").textContent = texto;
-      $("subtitle").hidden = false;
+    refrescar: () => refrescar(),
+    verArchivo: (...args) => verArchivo(...args),
+    encabezar: ({ titulo, bajada }) => {
+      if (titulo) $("title").textContent = titulo;
+      if (bajada === undefined) return;
+      $("subtitle").textContent = bajada;
+      $("subtitle").hidden = !bajada;
     },
-  });
+  };
+
+  const armarFlota = () => {
+    const costos = TracPremiumCostos(utiles);
+    // Viajes tiene su propia lista y formulario: ver panel-viajes.js.
+    const viajes = TracPremiumViajes({
+      ...utiles, paraBuscar, costos,
+      archivo: (url) => TracPremiumAuthAPI.getFile(url, session.token),
+      recargar: async () => { await cargar(); return registros; },
+      agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
+      abrirFicha: (...args) => abrirFicha(...args),
+    });
+    const ubicacion = TracPremiumUbicacion({
+      ...utiles,
+      // Actualización sola, cada minuto: no se lee en voz alta ni le saca el foco a nadie.
+      reemplazar: (nuevos) => {
+        if (!registros) return;
+        registros = nuevos;
+        $("list").setAttribute("aria-live", "off");
+        if (!$("list").contains(document.activeElement)) pintarLista();
+        $("addBtn").hidden = !hayAccion();
+      },
+    });
+    const inicio = TracPremiumInicio({
+      ...utiles, costos, ubicacion,
+      viajes: viajes.paraInicio,
+      resumenDocumentos: (resumen) => resumenDocumentos(resumen),
+      bajada: (texto) => { if (clave === "inicio") utiles.encabezar({ bajada: texto }); }, // pudo cambiar de sección mientras cargaba
+    });
+    return {
+      ...DE_FLOTA, inicio, viajes, ubicacion,
+      metricas: costos.seccion,
+      naves: TracPremiumReservaNave(utiles),
+      cooperativo: TracPremiumCooperativo(utiles),
+    };
+  };
+
+  // En la página del dueño de nave las secciones son otras: ver panel-nave.js.
+  const SECCIONES = window.TracPremiumNave ? window.TracPremiumNave(utiles) : armarFlota();
 
   let clave;
   let filtro;
@@ -301,9 +307,10 @@
     const pedida = window.location.hash;
     try {
       if (seccion().vista) {
-        const vista = await seccion().vista();
+        const subpagina = window.location.hash.split("/")[1];
+        const vista = await seccion().vista(subpagina);
         if (pedida !== window.location.hash) return;
-        $("addBtn").hidden = !seccion().accion;
+        $("addBtn").hidden = !hayAccion() || !seccion().accion || Boolean(subpagina);
         $("list").replaceChildren(vista);
         return;
       }
@@ -332,6 +339,15 @@
       const caja = el("div", { class: "panel-empty" }, el("p", {}, error.message), button("Reintentar", mostrarSeccion));
       $("list").replaceChildren(caja);
     }
+  };
+
+  // Actualización sola de una vista: si algo falla se deja lo que estaba, y no molesta a quien la está usando.
+  const refrescar = async () => {
+    const pedida = window.location.hash;
+    const vista = await seccion().vista().catch(() => null);
+    if (!vista || pedida !== window.location.hash || dialog.open || $("list").contains(document.activeElement)) return;
+    $("list").setAttribute("aria-live", "off");
+    $("list").replaceChildren(vista);
   };
 
   const mostrarSeccion = () => {
@@ -652,7 +668,7 @@
   let hashActual = window.location.hash;
   window.addEventListener("hashchange", () => {
     if (window.location.hash === hashActual) return;
-    if (sucioPagina && !window.confirm("El viaje no está guardado. ¿Salir igual?")) {
+    if (sucioPagina && !window.confirm("Hay cambios sin guardar. ¿Salir igual?")) {
       window.history.pushState(null, "", hashActual || "#inicio");
       return;
     }

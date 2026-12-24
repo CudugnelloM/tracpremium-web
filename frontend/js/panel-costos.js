@@ -1,11 +1,8 @@
 // Costos de cada viaje y sección Métricas del panel. Importes en euros, sin IVA.
 window.TracPremiumCostos = (panel) => {
-  const { el, button, api, unir, numero, avisar, conBoton } = panel;
+  const { el, button, api, unir, numero, euros, avisar, conBoton } = panel;
   const PATH = "/transportista/viajes";
 
-  const euros = (valor, decimales = 2) => Number(valor).toLocaleString("es-ES", {
-    style: "currency", currency: "EUR", useGrouping: "always", minimumFractionDigits: decimales, maximumFractionDigits: decimales,
-  });
   const enteros = (valor) => euros(valor, 0);
   const cuantos = (cantidad, uno, varios) => numero(cantidad) + " " + (cantidad === 1 ? uno : varios);
 
