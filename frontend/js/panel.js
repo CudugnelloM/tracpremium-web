@@ -177,6 +177,7 @@
     recargar: async () => { await cargar(); return registros; },
     marcarCambios: (valor) => { sucioPagina = valor; },
     agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
+    abrirFicha: (...args) => abrirFicha(...args),
   });
 
   SECCIONES.ubicacion = TracPremiumUbicacion({
@@ -405,15 +406,16 @@
   // ---------- Alta y edición ----------
 
   const crearCampo = (campo, registro) => {
-    const valor = registro ? registro[campo.name] ?? "" : "";
+    const valor = registro ? registro[campo.name] ?? "" : campo.inicial || "";
     const id = "f-" + campo.name;
     let control;
     if (campo.options) {
       // La app usa otros nombres de tipo: si el vehículo viene de ahí, se conserva el suyo.
-      const opciones = valor && !campo.options.includes(valor) ? [valor, ...campo.options] : campo.options;
+      const opciones = valor && !campo.options.some((opcion) => [opcion].flat()[0] === valor) ? [valor, ...campo.options] : campo.options;
       control = el("select", { id, name: campo.name, required: true },
         el("option", { value: "" }, "Elegí una opción"),
-        ...opciones.map((opcion) => el("option", { value: opcion, selected: opcion === valor }, opcion)));
+        ...opciones.map((opcion) => (Array.isArray(opcion) ? opcion : [opcion, opcion]))
+          .map(([codigo, nombre]) => el("option", { value: codigo, selected: codigo === valor }, nombre)));
     } else {
       control = el("input", {
         id,
@@ -460,9 +462,10 @@
     else abrirFicha();
   };
 
-  // `alGuardar` recibe la respuesta en vez de volver a la lista: alta de un cliente desde un viaje.
+  // `cual`: clave de una sección o una ficha suelta. `alGuardar` recibe la respuesta en vez de
+  // volver a la lista: alta de un cliente o de un lugar desde un viaje.
   const abrirFicha = (registro, cual = clave, alGuardar = null) => {
-    const actual = SECCIONES[cual];
+    const actual = SECCIONES[cual] || cual;
     const error = el("p", { class: "form-error", role: "alert" });
     const guardar = el("button", { type: "submit", class: "btn btn-primary is-last" }, "Guardar");
     const mostrarError = (text) => {
@@ -470,13 +473,19 @@
       error.classList.toggle("is-visible", Boolean(text));
     };
 
+    const devolver = (respuesta) => {
+      sucio = false;
+      dialog.close();
+      alGuardar(respuesta);
+    };
+
     const acciones = el("div", { class: "dialog-actions" });
     if (registro) {
       const baja = button(actual.baja, () => {
         if (!window.confirm(actual.confirmar(registro))) return;
         conBoton(baja, "Dando de baja…", async () => {
-          await api("DELETE", actual.path + "/" + registro.id);
-          await terminar(actual.hecho);
+          const respuesta = await api("DELETE", actual.path + "/" + registro.id);
+          await (alGuardar ? devolver(respuesta) : terminar(actual.hecho));
         }).catch((fallo) => mostrarError(fallo.message));
       }, "btn-danger");
       acciones.append(baja);
@@ -518,13 +527,7 @@
 
       conBoton(guardar, "Guardando…", async () => {
         const respuesta = await api(registro ? "PUT" : "POST", actual.path + (registro ? "/" + registro.id : ""), datos);
-        if (alGuardar) {
-          sucio = false;
-          dialog.close();
-          alGuardar(respuesta);
-          return;
-        }
-        await terminar(mensajeGuardado(registro, datos, respuesta));
+        await (alGuardar ? devolver(respuesta) : terminar(mensajeGuardado(registro, datos, respuesta)));
       }).catch((fallo) => mostrarError(fallo.message));
     });
 

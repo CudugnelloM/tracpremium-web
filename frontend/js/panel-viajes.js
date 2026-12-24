@@ -20,7 +20,8 @@ window.TracPremiumViajes = (panel) => {
     return viaje.inicio.slice(0, 10) === viaje.fin.slice(0, 10) ? dia(viaje.inicio) : dia(viaje.inicio) + " al " + dia(viaje.fin);
   };
 
-  const recorrido = (viaje) => viaje.cargas[0].origen + " a " + viaje.cargas[viaje.cargas.length - 1].destino;
+  const { ciudad: enCiudad, deCarga, detalle: detalleLugar, enCarga } = TracPremiumTextoLugar;
+  const recorrido = (viaje) => enCiudad(viaje.cargas[0], "origen") + " a " + enCiudad(viaje.cargas[viaje.cargas.length - 1], "destino");
 
   const estado = (viaje) => {
     if (viaje.estado === "en_curso") return ["En curso", "is-on"];
@@ -45,7 +46,7 @@ window.TracPremiumViajes = (panel) => {
       const buscado = paraBuscar(buscar.value);
       const visibles = opciones.filter((opcion) => paraBuscar(opcion.nombre + opcion.detalle).includes(buscado));
       lista.replaceChildren(...visibles.map((opcion) => {
-        const nota = opcion.motivo || opcion.aviso || (opcion.elegido ? "Elegido ahora" : "");
+        const nota = opcion.motivo || opcion.aviso || opcion.nota || (opcion.elegido ? "Elegido ahora" : "");
         const boton = el("button", {
           type: "button",
           class: "pick-option",
@@ -59,7 +60,10 @@ window.TracPremiumViajes = (panel) => {
         el("strong", {}, opcion.nombre),
         opcion.detalle && el("span", { class: "muted" }, opcion.detalle),
         nota && el("span", { class: opcion.motivo ? "is-bad" : opcion.aviso ? "is-warn" : "muted" }, nota));
-        return boton;
+        if (!opcion.editar) return boton;
+        const editar = button("Editar", opcion.editar);
+        editar.setAttribute("aria-label", "Editar " + unir(opcion.nombre, opcion.detalle));
+        return el("div", { class: "pick-row" }, boton, editar);
       }));
       if (!visibles.length) lista.append(el("p", { class: "muted" }, opciones.length ? "No hay resultados." : vacio));
     };
@@ -120,7 +124,7 @@ window.TracPremiumViajes = (panel) => {
       el("strong", {}, carga.cliente.razon_social),
       carga.prioritaria && el("span", { class: "badge is-alert" }, "Prioritaria"),
       carga.adr && el("span", { class: "badge is-on" }, "ADR")),
-    el("span", {}, carga.origen + " a " + carga.destino),
+    el("span", {}, enCiudad(carga, "origen") + " a " + enCiudad(carga, "destino")),
     el("span", { class: "muted" }, "Carga: " + momento(carga.carga_en) + " · Descarga: " + momento(carga.descarga_en)),
     el("span", { class: "muted" }, unir(carga.mercancia, carga.bultos && numero(carga.bultos) + " bultos", kilos(carga.peso_kg), carga.destinatario && "para " + carga.destinatario)),
     carga.adr && el("span", { class: "is-warn" }, textoAdr(carga.adr)));
@@ -205,7 +209,8 @@ window.TracPremiumViajes = (panel) => {
 
   // ---------- Formulario ----------
 
-  const formulario = (viaje, clientes) => {
+  const formulario = (viaje, clientes, guardados) => {
+    const lugares = window.TracPremiumLugares(panel, elegir, guardados);
     let contador = 0;
     const form = el("form", { class: "trip-form", novalidate: true });
     const cargas = el("div");
@@ -270,6 +275,35 @@ window.TracPremiumViajes = (panel) => {
       });
       ponerCliente(carga.cliente || null);
 
+      const ranuraLugar = (campo, titulo) => {
+        const ciudad = el("strong");
+        const donde = el("span", { class: "muted" });
+        const cual = titulo.toLowerCase();
+        const poner = (lugar) => {
+          caja[campo] = lugar;
+          ciudad.textContent = lugar ? lugar.ciudad : "Sin elegir";
+          donde.textContent = lugar ? detalleLugar(lugar) : "";
+          boton.textContent = lugar ? "Cambiar" : "Elegir";
+          boton.setAttribute("aria-label", boton.textContent + " " + cual);
+        };
+        const boton = button("Elegir", () => lugares.abrir({
+          titulo: "Elegir " + cual,
+          actual: caja[campo],
+          cliente: caja.cliente && clientes.find(({ id }) => id === caja.cliente.id), // el del viaje viene sin dirección
+          alElegir: (lugar) => {
+            poner(lugar);
+            mostrarError("");
+            revisarPaises();
+            pintarOrden();
+            panel.marcarCambios(true);
+            boton.focus();
+          },
+        }));
+        boton.dataset.lugar = campo;
+        poner(deCarga(carga, campo));
+        return el("div", { class: "trip-slot" }, el("div", {}, el("span", { class: "muted" }, titulo), ciudad, donde), boton);
+      };
+
       const datosAdr = el("div", { class: "dialog-grid", hidden: !carga.adr },
         campo(n, "un", "Número ONU", adr.un, { maxlength: 7, placeholder: "UN 1263" }, "is-third"),
         campo(n, "clase", "Clase", adr.clase, {
@@ -291,11 +325,12 @@ window.TracPremiumViajes = (panel) => {
       caja.append(
         el("legend"),
         el("div", { class: "trip-slot" }, el("div", {}, el("span", { class: "muted" }, "Cliente"), nombreCliente), elegirCliente),
+        el("div", { class: "trip-slots" }, ranuraLugar("origen", "Lugar de carga"), ranuraLugar("destino", "Lugar de descarga")),
+        el("div", { class: "load-alert", role: "status", "data-cruce": "si" }),
+        el("p", { class: "muted", "data-hora": "si", hidden: true }, "Anotá las dos horas con la hora de España."),
         el("div", { class: "dialog-grid" },
           campo(n, "carga_en", "Fecha y hora de carga", carga.carga_en, { type: "datetime-local" }),
           campo(n, "descarga_en", "Fecha y hora de descarga", carga.descarga_en, { type: "datetime-local" }),
-          campo(n, "origen", "Lugar de carga", carga.origen, { maxlength: 200, placeholder: "Valencia" }),
-          campo(n, "destino", "Lugar de descarga", carga.destino, { maxlength: 200, placeholder: "Zaragoza" }),
           campo(n, "destinatario", "Destinatario", carga.destinatario, { maxlength: 150 }, "is-full"),
           campo(n, "mercancia", "Mercancía", carga.mercancia, { maxlength: 200, placeholder: "Azulejo en palets" }, "is-full"),
           campo(n, "peso_kg", "Peso (kg)", carga.peso_kg, { type: "number", inputmode: "numeric", min: 1, max: 200000, step: 1 }),
@@ -321,7 +356,8 @@ window.TracPremiumViajes = (panel) => {
         const valor = (nombre) => caja.querySelector('[data-campo="' + nombre + '"]').value.trim();
         return {
           cliente: caja.cliente || { razon_social: "Carga " + (indice + 1) },
-          carga_en: valor("carga_en"), descarga_en: valor("descarga_en"), origen: valor("origen"), destino: valor("destino"),
+          carga_en: valor("carga_en"), descarga_en: valor("descarga_en"),
+          ...(caja.origen && enCarga(caja.origen, "origen")), ...(caja.destino && enCarga(caja.destino, "destino")),
         };
       }));
       orden.replaceChildren(...(vista ? [vista] : []));
@@ -346,14 +382,33 @@ window.TracPremiumViajes = (panel) => {
     });
 
     // El destinatario firma el eCMR, así que ahí es obligatorio.
-    const ajustarDestinatario = () => cajas().forEach((caja) => {
-      const control = caja.querySelector('[data-campo="destinatario"]');
-      if (esEcmr()) delete control.dataset.opcional;
-      else control.dataset.opcional = "si";
-      control.closest(".form-field").querySelector("label").textContent = "Destinatario" + (esEcmr() ? "" : " (opcional)");
-      ayuda.textContent = esEcmr()
-        ? "Transporte internacional. Sale un eCMR por cada carga, porque cada destinatario firma el suyo."
-        : "Transporte dentro de España. Sale un DeCA por cada cliente que contrata.";
+    const ajustarDestinatario = () => {
+      revisarPaises();
+      cajas().forEach((caja) => {
+        const control = caja.querySelector('[data-campo="destinatario"]');
+        if (esEcmr()) delete control.dataset.opcional;
+        else control.dataset.opcional = "si";
+        control.closest(".form-field").querySelector("label").textContent = "Destinatario" + (esEcmr() ? "" : " (opcional)");
+        ayuda.textContent = esEcmr()
+          ? "Transporte internacional. Sale un eCMR por cada carga, porque cada destinatario firma el suyo."
+          : "Transporte dentro de España. Sale un DeCA por cada cliente que contrata.";
+      });
+    };
+
+    // Avisa, no traba: qué documento lleva lo decide la empresa.
+    const revisarPaises = () => cajas().forEach((caja) => {
+      const [sube, baja] = [caja.origen, caja.destino].map((lugar) => (lugar && lugar.pais) || "");
+      const { pais } = TracPremiumTextoLugar;
+      caja.querySelector("[data-hora]").hidden = !lugares.otraHora(sube) && !lugares.otraHora(baja);
+      const cruza = sube && baja && sube !== baja && !esEcmr();
+      caja.querySelector("[data-cruce]").replaceChildren(...(cruza ? [
+        el("p", { class: "is-warn" }, "Va de " + pais(sube) + " a " + pais(baja) + ": es un transporte internacional y corresponde un eCMR."),
+        button("Cambiar a eCMR", () => {
+          form.querySelector('[name="tipo_documento"][value="ECMR"]').checked = true;
+          ajustarDestinatario();
+          panel.marcarCambios(true);
+          caja.querySelector('[data-lugar="destino"]').focus();
+        })] : []));
     });
 
     const leer = (caja, indice, total) => {
@@ -361,7 +416,10 @@ window.TracPremiumViajes = (panel) => {
       const falla = (texto, control) => { throw Object.assign(new Error(donde + texto), { control }); };
       const lleva = caja.querySelector('[id$="-adr"]').checked;
       if (!caja.cliente) falla("elegí el cliente.", caja.querySelector("button"));
-      const datos = { id_cliente: caja.cliente.id, prioritaria: caja.querySelector('[id$="-prioritaria"]').checked };
+      for (const [campo, nombre] of [["origen", "el lugar de carga"], ["destino", "el lugar de descarga"]]) {
+        if (!caja[campo]) falla("elegí " + nombre + ".", caja.querySelector('[data-lugar="' + campo + '"]'));
+      }
+      const datos = { ...enCarga(caja.origen, "origen"), ...enCarga(caja.destino, "destino"), id_cliente: caja.cliente.id, prioritaria: caja.querySelector('[id$="-prioritaria"]').checked };
       caja.querySelectorAll("[data-campo]").forEach((control) => {
         const { campo: nombre, etiqueta, opcional } = control.dataset;
         const deAdr = ["un", "clase", "grupo", "nombre"].includes(nombre);
@@ -456,7 +514,7 @@ window.TracPremiumViajes = (panel) => {
   let pendiente = "";
 
   const buscable = (viaje) => viaje.cargas.map((carga) =>
-    unir(carga.cliente.razon_social, carga.origen, carga.destino, carga.mercancia, carga.destinatario)).join(" ")
+    unir(carga.cliente.razon_social, enCiudad(carga, "origen"), enCiudad(carga, "destino"), carga.mercancia, carga.destinatario)).join(" ")
     + ["chofer", "vehiculo", "remolque"].map((para) => (viaje[para] ? viaje[para].nombre : "")).join(" ");
 
   return {
@@ -485,8 +543,8 @@ window.TracPremiumViajes = (panel) => {
       if (ref !== "nuevo" && !(viaje && viaje.origen === "propio" && viaje.estado === "planificado")) {
         return { titulo: "Viaje", contenido: el("div", { class: "panel-empty" }, el("p", {}, "Ese viaje no existe o ya no se puede editar."), button("Ver viajes", () => { window.location.hash = "viajes"; })) };
       }
-      const { clientes } = await api("GET", "/transportista/clientes");
-      return { titulo: viaje ? "Editar viaje" : "Cargar viaje", contenido: formulario(viaje, clientes) };
+      const [{ clientes }, guardados] = await Promise.all([api("GET", "/transportista/clientes"), api("GET", "/transportista/lugares")]);
+      return { titulo: viaje ? "Editar viaje" : "Cargar viaje", contenido: formulario(viaje, clientes, guardados) };
     },
   };
 };

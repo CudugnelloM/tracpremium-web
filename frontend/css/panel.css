@@ -226,6 +226,8 @@
 
 .pick-list { display: grid; gap: .5rem; margin-bottom: 1rem; }
 
+.pick-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+
 .pick-option {
   display: grid;
   gap: .1rem;
@@ -254,6 +256,10 @@
 .check { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; cursor: pointer; }
 .check input { width: 20px; height: 20px; accent-color: var(--gold-600); }
 .load .btn-danger { margin-top: .8rem; }
+.load > .trip-slots .trip-slot { margin-bottom: 0; }
+.load > .trip-slots { margin-bottom: 1.1rem; }
+.load-alert:not(:empty), .load > [data-hora] { margin: 0 0 1.1rem; }
+.load-alert p { margin: 0 0 .6rem; font-weight: 600; }
 .trip-form .dialog-actions { margin-top: 1.5rem; }
 .trip-form .form-error { margin-top: 1rem; }
 

@@ -6,7 +6,7 @@ window.TracPremiumOrdenCarga = (cargas) => {
   const bajada = [...cargas].sort((a, b) => a.descarga_en.localeCompare(b.descarga_en));
   // Lo que se recoge seguido en el mismo lugar y el mismo día espera junto en el muelle:
   // ahí el orden lo decide la descarga, no la hora anotada. Entre paradas distintas manda la hora de carga.
-  const lugar = (carga) => (carga.origen || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const lugar = (carga, campo = "origen") => TracPremiumTextoLugar.clave(TracPremiumTextoLugar.deCarga(carga, campo));
   const paradas = [];
   [...cargas].sort((a, b) => a.carga_en.localeCompare(b.carga_en)).forEach((carga) => {
     const ultima = paradas[paradas.length - 1];
@@ -24,7 +24,7 @@ window.TracPremiumOrdenCarga = (cargas) => {
   const empates = [];
   subida.forEach((antes, indice) => subida.slice(indice + 1).forEach((despues) => {
     if (parada(antes) !== parada(despues) && despues.carga_en >= antes.descarga_en) return; // ya bajó cuando sube la otra
-    if (antes.descarga_en === despues.descarga_en && antes.destino !== despues.destino) empates.push([antes, despues]);
+    if (antes.descarga_en === despues.descarga_en && lugar(antes, "destino") !== lugar(despues, "destino")) empates.push([antes, despues]);
   }));
 
   // Las que suben después de otra que baja antes.
