@@ -125,6 +125,25 @@ window.TracPremiumViajes = (panel) => {
     el("span", { class: "muted" }, unir(carga.mercancia, carga.bultos && numero(carga.bultos) + " bultos", kilos(carga.peso_kg), carga.destinatario && "para " + carga.destinatario)),
     carga.adr && el("span", { class: "is-warn" }, textoAdr(carga.adr)));
 
+  // Con varias cargas, cuál sube primero para que cada una quede a mano al llegar.
+  const ordenDeCarga = (cargas) => {
+    const orden = window.TracPremiumOrdenCarga(cargas);
+    if (!orden) return null;
+    const nombre = (carga) => carga.cliente.razon_social + (carga.destino ? " (" + carga.destino + ")" : "");
+    const ultimo = orden.pasos.length - 1;
+    const lugar = (indice) => orden.juntas && (indice === 0 ? "Al fondo" : indice === ultimo && "Junto a la puerta");
+    return el("section", { class: "load-order" },
+      el("h3", {}, "Orden de carga"),
+      el("ol", {}, ...orden.pasos.map(({ carga, baja }, indice) => el("li", {},
+        el("strong", {}, nombre(carga)),
+        el("span", { class: "muted" }, unir(lugar(indice), "se descarga " + baja + ".ª, " + momento(carga.descarga_en)))))),
+      ...orden.tapan.map(({ encima, tapadas }) => el("p", { class: "is-warn" },
+        nombre(encima) + " sube después, pero baja más tarde: va a tapar a " + tapadas.map(nombre).join(" y a ")
+          + ". Cargala antes, o tené en cuenta que habrá que moverla.")),
+      ...orden.empates.map(([una, otra]) => el("p", { class: "is-warn" },
+        nombre(una) + " y " + nombre(otra) + " descargan a la misma hora. Poné la hora de cada una para saber cuál sube última.")));
+  };
+
   const ranura = (viaje, para) => {
     const actual = viaje[para];
     const nombre = nombreRanura(viaje, para);
@@ -174,6 +193,7 @@ window.TracPremiumViajes = (panel) => {
             propio ? DOCUMENTOS[viaje.tipo_documento] : "Asignado en TracPremium"))),
         el("span", { class: "badge " + clase }, texto)),
       el("ul", { class: "trip-loads" }, ...viaje.cargas.map(filaCarga)),
+      viaje.estado !== "terminado" && ordenDeCarga(viaje.cargas),
       el("div", { class: "trip-slots" }, ranura(viaje, "chofer"), ranura(viaje, "vehiculo"),
         (viaje.remolque_posible || viaje.remolque) && ranura(viaje, "remolque")),
       ejes(viaje) && el("p", { class: "trip-axles muted" }, ejes(viaje)),
@@ -188,6 +208,7 @@ window.TracPremiumViajes = (panel) => {
     let contador = 0;
     const form = el("form", { class: "trip-form", novalidate: true });
     const cargas = el("div");
+    const orden = el("div", { "aria-live": "polite" });
     const error = el("p", { class: "form-error", role: "alert" });
     const guardar = el("button", { type: "submit", class: "btn btn-primary is-last" }, "Guardar viaje");
     const mostrarError = (text, control) => {
@@ -227,6 +248,7 @@ window.TracPremiumViajes = (panel) => {
         caja.cliente = cliente;
         nombreCliente.textContent = cliente ? cliente.razon_social : "Sin elegir";
         elegirCliente.textContent = cliente ? "Cambiar cliente" : "Elegir cliente";
+        pintarOrden();
       };
       const abrirClientes = () => elegir({
         titulo: "Elegir cliente",
@@ -260,6 +282,7 @@ window.TracPremiumViajes = (panel) => {
       const quitar = button("Quitar carga", () => {
         caja.remove();
         numerar();
+        pintarOrden();
         panel.marcarCambios(true);
       }, "btn-danger");
       quitar.dataset.quitar = "si";
@@ -285,6 +308,17 @@ window.TracPremiumViajes = (panel) => {
     };
 
     const cajas = () => [...cargas.children];
+
+    const pintarOrden = () => {
+      const vista = ordenDeCarga(cajas().map((caja, indice) => {
+        const valor = (nombre) => caja.querySelector('[data-campo="' + nombre + '"]').value.trim();
+        return {
+          cliente: caja.cliente || { razon_social: "Carga " + (indice + 1) },
+          carga_en: valor("carga_en"), descarga_en: valor("descarga_en"), destino: valor("destino"),
+        };
+      }));
+      orden.replaceChildren(...(vista ? [vista] : []));
+    };
 
     const numerar = () => cajas().forEach((caja, indice, todas) => {
       caja.querySelector("legend").textContent = todas.length > 1 ? "Carga " + (indice + 1) : "Carga";
@@ -334,6 +368,7 @@ window.TracPremiumViajes = (panel) => {
       const nueva = crearCarga({ cliente: ultima.cliente });
       numerar();
       ajustarDestinatario();
+      pintarOrden();
       panel.marcarCambios(true);
       nueva.querySelector("button").focus();
     });
@@ -350,14 +385,16 @@ window.TracPremiumViajes = (panel) => {
 
     form.append(
       el("fieldset", { class: "load" }, el("legend", {}, "Tipo de documento"), el("div", { class: "checks" }, tipo("DECA"), tipo("ECMR")), ayuda),
-      cargas, agregar, error,
+      cargas, agregar, orden, error,
       el("div", { class: "dialog-actions" }, cancelar, button("Volver", () => { window.location.hash = "viajes"; }), guardar));
     (viaje ? viaje.cargas : [{}]).forEach((carga) => crearCarga(carga));
     numerar();
     ajustarDestinatario();
+    pintarOrden();
 
     form.addEventListener("input", (event) => {
       event.target.removeAttribute("aria-invalid");
+      pintarOrden();
       panel.marcarCambios(true);
     });
     form.addEventListener("submit", (event) => {

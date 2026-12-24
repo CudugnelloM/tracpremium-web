@@ -428,3 +428,13 @@
 .ranking-bar { display: block; height: 8px; margin: .3rem 0; border-radius: 4px; background: #ebe7dc; }
 .ranking-bar span { display: block; height: 100%; border-radius: 4px; background: #b08424; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Orden de carga ---------- */
+
+.load-order { margin: 0 0 .9rem; padding: .9rem 1.1rem; border-radius: .7rem; background: #fbf0d0; overflow-wrap: anywhere; }
+.trip-form .load-order { margin: 1.2rem 0 0; }
+.load-order h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.load-order ol { display: grid; gap: .4rem; margin: 0; padding-left: 1.4rem; }
+.load-order li > * { display: block; }
+.load-order .muted { color: #5b4a22; }
+.load-order p { margin: .7rem 0 0; font-size: .95rem; }
