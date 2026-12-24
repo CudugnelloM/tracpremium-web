@@ -8,6 +8,8 @@ window.TracPremiumUbicacion = (panel) => {
   const CADA_MS = 60000;
   const SENAL_VIEJA_MIN = 30;
 
+  const ENCUADRE = { padding: { top: 70, bottom: 45, left: 50, right: 75 }, maxZoom: 11 };
+
   const TEXTOS_MAPA = {
     "NavigationControl.ZoomIn": "Acercar",
     "NavigationControl.ZoomOut": "Alejar",
@@ -61,6 +63,25 @@ window.TracPremiumUbicacion = (panel) => {
       ? el("div", { class: "panel-row-actions" }, enlaceGoogle(viaje))
       : el("p", { class: "panel-row-note muted" }, "Revisá que el chofer tenga la app abierta y la ubicación permitida siempre."));
 
+  // El camino no cambia mientras el viaje está en curso: se pide una vez por viaje.
+  const recorridos = new Map();
+  const pedirRecorrido = (ref) => {
+    if (!recorridos.has(ref)) {
+      recorridos.set(ref, panel.api("GET", "/transportista/viajes/" + ref + "/recorrido")
+        .then((data) => data.recorrido)
+        .catch(() => { recorridos.delete(ref); return null; })); // sin recorrido, el mapa igual sirve
+    }
+    return recorridos.get(ref);
+  };
+
+  const textoRecorrido = (recorrido) => {
+    if (!recorrido) return "";
+    if (recorrido.sin_encontrar.length) return "No encontramos en el mapa: " + recorrido.sin_encontrar.join(", ") + ".";
+    return recorrido.linea
+      ? "Recorrido orientativo: " + recorrido.distancia_km.toLocaleString("es-ES", { useGrouping: "always" }) + " km, unas " + duracion(recorrido.duracion_min) + " de manejo"
+      : "";
+  };
+
   // ---------- Mapa ----------
 
   let libreria = null;
@@ -83,7 +104,12 @@ window.TracPremiumUbicacion = (panel) => {
     let viajes = conSenal(viajesIniciales);
     let elegido = null;
     let objeto = null;
+    let cerrado = false;
+    let listo = false; // el estilo ya admite capas
+    let movido = false; // no correrle el mapa a quien ya lo está mirando
+    let paradas = [];
     const marcadores = new Map();
+    const caminos = new Map(); // ref: recorrido ya recibido
     const aviso = el("p", { class: "map-note", role: "status" }, "Cargando el mapa…");
     const lienzo = el("div", { class: "map-canvas" });
     const lista = el("div", { class: "map-list" });
@@ -99,17 +125,76 @@ window.TracPremiumUbicacion = (panel) => {
         nodo.classList.toggle("is-on", nodo.dataset.ref === ref);
         if (nodo.dataset.ref === ref && !mover) nodo.scrollIntoView({ block: "nearest" });
       });
+      pintarElegido();
       if (mover && objeto && viaje) {
-        const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        objeto.easeTo({ center: [viaje.posicion.lng, viaje.posicion.lat], zoom: Math.max(objeto.getZoom(), 9), duration: quieto ? 0 : 600 });
+        encuadrar([viaje], true);
         lienzo.scrollIntoView({ block: "nearest" });
       }
+    };
+
+    // Los camiones y, si ya están, sus recorridos completos.
+    const encuadrar = (cuales, animar) => {
+      const limites = new window.maplibregl.LngLatBounds();
+      for (const viaje of cuales) {
+        limites.extend([viaje.posicion.lng, viaje.posicion.lat]);
+        const camino = caminos.get(viaje.ref);
+        if (camino) camino.paradas.forEach((parada) => limites.extend([parada.lng, parada.lat]));
+        if (camino && camino.linea) camino.linea.forEach((punto) => limites.extend(punto));
+      }
+      const quieto = !animar || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      objeto.fitBounds(limites, { ...ENCUADRE, duration: quieto ? 0 : 600 });
+    };
+
+    // Todos los recorridos se ven finos; el del camión elegido, grueso y con sus paradas.
+    const pintarElegido = () => {
+      if (!listo) return;
+      const esElegido = ["==", ["get", "ref"], elegido || ""];
+      objeto.setPaintProperty("recorridos", "line-width", ["case", esElegido, 5, 3]);
+      objeto.setPaintProperty("recorridos", "line-opacity", ["case", esElegido, 1, elegido ? 0.35 : 0.75]);
+      paradas.forEach((marcador) => marcador.remove());
+      const camino = caminos.get(elegido);
+      paradas = (camino ? camino.paradas : []).map((parada, indice, todas) => {
+        const punta = indice === 0 ? "Origen: " : indice === todas.length - 1 ? "Destino: " : "";
+        const marcador = new window.maplibregl.Marker({
+          element: el("div", { class: "map-stop" + (punta ? "" : " is-middle") }, el("span", {}, punta + parada.nombre)),
+        }).setLngLat([parada.lng, parada.lat]).addTo(objeto);
+        marcador.getElement().removeAttribute("aria-label");
+        marcador.getElement().removeAttribute("role");
+        return marcador;
+      });
+    };
+
+    const pintarCaminos = () => {
+      if (!listo) return;
+      objeto.getSource("recorridos").setData({
+        type: "FeatureCollection",
+        features: viajes.filter((viaje) => caminos.get(viaje.ref) && caminos.get(viaje.ref).linea).map((viaje) => ({
+          type: "Feature",
+          properties: { ref: viaje.ref },
+          geometry: { type: "LineString", coordinates: caminos.get(viaje.ref).linea },
+        })),
+      });
+      pintarElegido();
+    };
+
+    const traerCaminos = async () => {
+      const nuevos = viajes.filter((viaje) => !caminos.has(viaje.ref));
+      const recibidos = await Promise.all(nuevos.map((viaje) => pedirRecorrido(viaje.ref)));
+      if (cerrado) return;
+      nuevos.forEach((viaje, indice) => { if (recibidos[indice]) caminos.set(viaje.ref, recibidos[indice]); });
+      if (!recibidos.some(Boolean)) return;
+      pintarLista();
+      pintarCaminos();
+      if (viajes.length === 1 && !elegido) destacar(viajes[0].ref, false);
+      if (objeto && !movido) encuadrar(viajes, false);
     };
 
     const pintarLista = () => {
       if (lista.contains(document.activeElement)) return; // no sacarle el foco a quien está usando la lista
       lista.replaceChildren(...viajes.map((viaje) => el("div", { class: "panel-row" + (viaje.ref === elegido ? " is-on" : ""), "data-ref": viaje.ref },
-        datos(viaje),
+        el("div", { class: "panel-row-main" },
+          ...datos(viaje).childNodes,
+          textoRecorrido(caminos.get(viaje.ref)) && el("span", { class: "signal muted" }, textoRecorrido(caminos.get(viaje.ref)))),
         el("div", { class: "panel-row-actions" },
           panel.button("Ver en el mapa", () => destacar(viaje.ref, true), "btn-outline only-map"),
           enlaceGoogle(viaje)))));
@@ -156,9 +241,10 @@ window.TracPremiumUbicacion = (panel) => {
         viajes = conSenal(nuevos);
         pintarMarcadores();
         pintarLista();
+        pintarCaminos();
+        traerCaminos();
       },
     };
-    let cerrado = false;
     dialogo.addEventListener("close", () => {
       cerrado = true;
       mapa = null;
@@ -174,7 +260,7 @@ window.TracPremiumUbicacion = (panel) => {
         container: lienzo,
         style: ESTILO,
         bounds: limites,
-        fitBoundsOptions: { padding: { top: 70, bottom: 40, left: 60, right: 100 }, maxZoom: 11 },
+        fitBoundsOptions: ENCUADRE,
         attributionControl: { compact: false },
         dragRotate: false,
         pitchWithRotate: false,
@@ -189,11 +275,24 @@ window.TracPremiumUbicacion = (panel) => {
             objeto.setLayoutProperty(id, "text-field", ["coalesce", ["get", "name:es"], ["get", "name"]]);
           }
         }
+        const rotulos = objeto.getStyle().layers.find((capa) => capa.type === "symbol");
+        objeto.addSource("recorridos", { type: "geojson", attribution: "Recorridos © HERE", data: { type: "FeatureCollection", features: [] } });
+        objeto.addLayer({
+          id: "recorridos",
+          type: "line",
+          source: "recorridos",
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": "#1f4fa3", "line-width": 3 },
+        }, rotulos && rotulos.id);
+        listo = true;
+        pintarCaminos();
       });
       objeto.once("load", () => { aviso.hidden = true; });
+      objeto.on("movestart", (evento) => { if (evento.originalEvent) movido = true; });
       // Un mosaico suelto que falla no importa; sin el estilo no hay mapa.
       objeto.on("error", () => { if (!objeto.isStyleLoaded() && !aviso.hidden) fallar(); });
       pintarMarcadores();
+      traerCaminos();
     }).catch(() => { if (!cerrado) fallar(); });
   };
 
