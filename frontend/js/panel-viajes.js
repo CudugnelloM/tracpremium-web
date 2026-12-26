@@ -26,6 +26,7 @@ window.TracPremiumViajes = (panel) => {
   const recorrido = (viaje) => enCiudad(viaje.cargas[0], "origen") + " a " + enCiudad(viaje.cargas[viaje.cargas.length - 1], "destino");
 
   const estado = (viaje) => {
+    if (viaje.conflicto === "abierto") return ["En conflicto", "is-alert"];
     if (viaje.estado === "en_curso") return ["En curso", "is-on"];
     if (viaje.estado === "terminado") return ["Terminado", ""];
     return viaje.falta.length ? ["Sin asignar", "is-alert"] : ["Asignado", ""];
@@ -103,6 +104,27 @@ window.TracPremiumViajes = (panel) => {
     }), "btn-primary is-last");
     panel.ventana("Entrega a " + (carga.destinatario || carga.destino), enCiudad(carga, "destino"),
       el("div", { class: "form-field" }, el("label", { for: "albaran" }, "Albarán firmado (opcional)"), archivo, el("span", { class: "muted" }, "Foto, JPG, PNG o PDF.")),
+      error, el("div", { class: "dialog-actions" }, guardar));
+  };
+
+  const reportar = (viaje) => {
+    const error = el("p", { class: "form-error", role: "alert" });
+    const motivo = el("select", { id: "q-motivo" }, ...["No me dejan descargar", "Rechazan la mercancía", "Esperé de más para cargar o descargar", "No me confirman la entrega", "Otro problema"].map((texto) => el("option", {}, texto)));
+    const detalle = el("textarea", { id: "q-detalle", rows: "4", maxlength: "2000" });
+    const guardar = button("Reportar problema", () => conBoton(guardar, "Enviando…", async () => {
+      error.classList.remove("is-visible");
+      if (!detalle.value.trim()) throw new Error("Contanos qué pasó.");
+      await api("POST", "/cargas/" + viaje.ref.replace("tp-", "") + "/conflicto", { motivo: motivo.value, descripcion: detalle.value });
+      panel.cerrarVentana();
+      avisar("Problema reportado. TracPremium lo va a revisar.");
+      await panel.recargar();
+    }).catch((fallo) => {
+      error.textContent = fallo.message;
+      error.classList.add("is-visible");
+    }), "btn-primary is-last");
+    panel.ventana("Reportar un problema", "Lo revisa TracPremium y le avisamos al dueño de la carga. Mientras tanto, el pago sigue retenido.",
+      el("div", { class: "form-field" }, el("label", { for: "q-motivo" }, "Qué pasó"), motivo),
+      el("div", { class: "form-field" }, el("label", { for: "q-detalle" }, "Contanos los detalles"), detalle),
       error, el("div", { class: "dialog-actions" }, guardar));
   };
 
@@ -185,6 +207,11 @@ window.TracPremiumViajes = (panel) => {
     const verDocumentos = accion("Documentos", "Abriendo…", () => documentos.abrir(viaje));
     verDocumentos.setAttribute("aria-label", "Documentos del viaje " + recorrido(viaje));
     acciones.append(verDocumentos);
+    if (viaje.conflicto === "posible") {
+      const problema = button("Reportar un problema", () => reportar(viaje));
+      problema.setAttribute("aria-label", "Reportar un problema, " + recorrido(viaje));
+      acciones.append(problema);
+    }
     return el("article", { class: "trip" },
       el("div", { class: "trip-head" },
         el("div", { class: "panel-row-main" },
@@ -515,7 +542,7 @@ falla("la descarga tiene que ser después de la carga.", caja.querySelector('[da
     paraInicio: { path: PATH, nombre: recorrido, estado, periodo, documentos: documentos.resumen, ranura: nombreRanura, asignar: abrirAsignacion },
     detalle: buscable,
     filtros: [
-      { nombre: "Activos", incluye: (viaje) => viaje.estado !== "terminado" },
+      { nombre: "Activos", incluye: (viaje) => viaje.estado !== "terminado" || viaje.conflicto === "abierto" },
       { nombre: "Sin asignar", incluye: (viaje) => viaje.estado === "planificado" && viaje.falta.length > 0 },
       { nombre: "En curso", incluye: (viaje) => viaje.estado === "en_curso" },
       { nombre: "Terminados", incluye: (viaje) => viaje.estado === "terminado" },

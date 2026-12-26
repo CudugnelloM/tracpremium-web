@@ -84,7 +84,8 @@
 .panel-search { max-width: 420px; }
 
 .panel .form-field input,
-.panel .form-field select {
+.panel .form-field select,
+.panel .form-field textarea {
   width: 100%;
   min-height: 44px;
   padding: .6rem .8rem;
