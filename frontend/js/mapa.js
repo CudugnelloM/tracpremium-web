@@ -54,5 +54,8 @@ window.TracPremiumMapa = (() => {
     return mapa;
   };
 
-  return { cargar, crear };
+  // Se le pone a la fuente recién cuando hay un camino calculado.
+  const CREDITO_RUTAS = '<a href="https://www.here.com/" target="_blank" rel="noopener">Recorridos: HERE</a>';
+
+  return { cargar, crear, CREDITO_RUTAS };
 })();

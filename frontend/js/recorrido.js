@@ -115,6 +115,7 @@ window.TracPremiumRecorrido = (() => {
     const pintar = () => {
       if (!listo || !paradas.length) return;
       const recta = paradas.map(({ punto }) => [punto.lng, punto.lat]);
+      if (linea) objeto.getSource("recorrido").attribution = TracPremiumMapa.CREDITO_RUTAS;
       objeto.getSource("recorrido").setData({
         type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: linea || recta },
       });
@@ -154,7 +155,6 @@ window.TracPremiumRecorrido = (() => {
           const rotulos = objeto.getStyle().layers.find((capa) => capa.type === "symbol");
           objeto.addSource("recorrido", {
             type: "geojson", data: { type: "FeatureCollection", features: [] },
-            attribution: '<a href="https://www.geoapify.com/" target="_blank" rel="noopener">Recorridos: Geoapify</a>',
           });
           objeto.addLayer({
             id: "recorrido", type: "line", source: "recorrido",

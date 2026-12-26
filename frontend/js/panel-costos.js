@@ -24,12 +24,16 @@ window.TracPremiumCostos = (panel) => {
     return texto + euros(Math.abs(valor));
   };
 
+  const kilos = (kg) => (kg >= 1000 ? (kg / 1000).toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " t" : numero(Math.round(kg)) + " kg") + " de CO₂";
+  const NOTA_HUELLA = "La huella es una estimación: litros de gasóleo por 3,31 kg de CO₂ equivalente, el valor por defecto de GLEC para la Unión Europea. Cuenta la producción y el uso del combustible. No es un certificado, y no incluye los kilómetros en vacío que no cargues.";
+  const CO2_POR_LITRO = 3.31; // igual que en el servidor, utils/viajeCostos.js
+
   const centimos = (valor) => Math.round((valor + Number.EPSILON) * 100) / 100;
 
   const calcular = (datos) => {
     const combustible = centimos((datos.km * datos.consumo * datos.precio_gasoil) / 100);
     const gastado = centimos(combustible + datos.peajes + datos.otros);
-    return { combustible, gastado, resultado: centimos(datos.cobrado - gastado) };
+    return { combustible, gastado, resultado: centimos(datos.cobrado - gastado), co2_kg: (datos.km * datos.consumo * CO2_POR_LITRO) / 100 };
   };
 
   // De dónde salió lo que ya viene escrito, para que se revise.
@@ -49,6 +53,7 @@ window.TracPremiumCostos = (panel) => {
     const error = el("p", { class: "form-error", role: "alert" });
     const detalle = el("span");
     const queda = el("strong");
+    const huella = el("span");
     const guardar = el("button", { type: "submit", class: "btn btn-primary is-last" }, "Guardar costos");
 
     const campo = ({ name, label, optional, ...limites }) => {
@@ -61,8 +66,9 @@ window.TracPremiumCostos = (panel) => {
     const form = el("form", { novalidate: true },
       ...notas(viaje, propuesta).map((nota) => el("p", { class: "muted cost-note" }, nota)),
       el("div", { class: "dialog-grid" }, ...CAMPOS.map(campo)),
-      el("div", { class: "cost-result", "aria-live": "polite" }, detalle, queda),
+      el("div", { class: "cost-result", "aria-live": "polite" }, detalle, queda, huella),
       el("p", { class: "muted" }, "Importes sin IVA. No descuenta sueldos, seguros ni cuotas del camión."),
+      el("p", { class: "muted" }, NOTA_HUELLA),
       error,
       el("div", { class: "dialog-actions" }, guardar));
 
@@ -73,6 +79,7 @@ window.TracPremiumCostos = (panel) => {
       const cuenta = calcular(leer());
       detalle.textContent = "Combustible " + euros(cuenta.combustible) + ", gasto total " + euros(cuenta.gastado);
       queda.textContent = completo ? resultado(cuenta.resultado, terminado) : "Completá los datos para ver cuánto te queda";
+      huella.textContent = cuenta.co2_kg > 0 ? "Huella de carbono: " + kilos(cuenta.co2_kg) : "";
       queda.className = completo && cuenta.resultado < 0 ? "is-bad" : "";
     };
 
@@ -125,7 +132,7 @@ window.TracPremiumCostos = (panel) => {
       el("div", {},
         el("strong", { class: costos && costos.resultado < 0 ? "is-bad" : "" }, costos ? resultado(costos.resultado, terminado) : "Costo sin cargar"),
         el("span", { class: "muted" }, costos
-          ? (terminado ? "Cobraste " : "Cobrás ") + euros(costos.cobrado) + (terminado ? " y gastaste " : " y gastás ") + euros(costos.gastado) + " en " + numero(costos.km) + " km"
+          ? (terminado ? "Cobraste " : "Cobrás ") + euros(costos.cobrado) + (terminado ? " y gastaste " : " y gastás ") + euros(costos.gastado) + " en " + numero(costos.km) + " km. Huella: " + kilos(costos.co2_kg)
           : "Cargá lo que cobrás y lo que gastás para saber cuánto te queda.")),
       boton);
   };
@@ -160,16 +167,16 @@ window.TracPremiumCostos = (panel) => {
     }));
   };
 
-  const ranking = (titulo, bajada, filas, detalle) => {
-    const maximo = Math.max(...filas.map((fila) => fila.resultado), 0);
+  const ranking = (titulo, bajada, filas, detalle, campo = "resultado", mostrar = enteros) => {
+    const maximo = Math.max(...filas.map((fila) => fila[campo]), 0);
     return el("section", { class: "panel-card metric" },
       el("h2", {}, titulo),
       el("p", { class: "muted" }, bajada),
       el("ul", { class: "ranking" }, ...filas.map((fila) => {
         const barra = el("span", { class: "ranking-bar", "aria-hidden": "true" }, el("span"));
-        barra.firstChild.style.width = (maximo > 0 && fila.resultado > 0 ? (fila.resultado / maximo) * 100 : 0) + "%";
+        barra.firstChild.style.width = (maximo > 0 && fila[campo] > 0 ? (fila[campo] / maximo) * 100 : 0) + "%";
         return el("li", {},
-          el("div", {}, el("strong", {}, fila.nombre), el("strong", { class: fila.resultado < 0 ? "is-bad" : "" }, enteros(fila.resultado))),
+          el("div", {}, el("strong", {}, fila.nombre), el("strong", { class: fila[campo] < 0 ? "is-bad" : "" }, mostrar(fila[campo]))),
           barra,
           el("span", { class: "muted" }, detalle(fila)));
       })));
@@ -195,6 +202,19 @@ window.TracPremiumCostos = (panel) => {
     ].filter(Boolean);
   };
 
+  const huella = (datos) => {
+    const porCo2 = (filas) => [...filas].sort((a, b) => b.co2_kg - a.co2_kg);
+    const detalle = (fila) => numero(fila.litros) + " litros en " + numero(fila.km) + " km";
+    return el("section", { class: "metrics-body", "aria-label": "Huella de carbono" },
+      el("div", { class: "metric-tiles" },
+        tarjeta("Huella de carbono", kilos(datos.co2_kg), numero(datos.litros) + " litros de gasóleo en " + cuantos(datos.con_costos, "viaje", "viajes")),
+        tarjeta("Por cada 100 km", datos.km > 0 ? kilos((datos.co2_kg / datos.km) * 100) : "Sin datos", numero(datos.km) + " km recorridos")),
+      el("div", { class: "metric-pair" },
+        ranking("Huella por cliente", "Para pasarle a cada uno la de sus cargas", porCo2(datos.clientes), detalle, "co2_kg", kilos),
+        ranking("Huella por camión", "Lo que emitió cada uno", porCo2(datos.camiones), detalle, "co2_kg", kilos)),
+      el("p", { class: "muted" }, NOTA_HUELLA));
+  };
+
   const vista = (metricas) => {
     if (!metricas.semestre.terminados) {
       return el("div", { class: "panel-card" }, el("div", { class: "panel-empty" },
@@ -213,7 +233,8 @@ window.TracPremiumCostos = (panel) => {
           ranking("Por cliente", "Lo que te quedó de cada uno", datos.clientes, (fila) =>
             "Cobraste " + enteros(fila.cobrado) + (fila.cobrado > 0 && fila.resultado >= 0 ? ", te quedó el " + porcentaje(fila.resultado, fila.cobrado) + " %" : "")),
           ranking("Por camión", "Lo que dejó cada uno", datos.camiones, (fila) =>
-            unir(numero(fila.km) + " km", fila.por_km !== null && euros(fila.por_km) + " por km")))] : []));
+            unir(numero(fila.km) + " km", fila.por_km !== null && euros(fila.por_km) + " por km"))),
+        huella(datos)] : []));
     };
     const botones = PERIODOS.map(([clave, nombre]) => button(nombre, () => elegir(clave)));
     elegir(metricas.mes.terminados ? "mes" : "semestre");

@@ -71,6 +71,17 @@ window.TracPremiumUbicacion = (panel) => {
       : "";
   };
 
+  const hora = (texto) => new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", weekday: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    .format(new Date(texto + ":00Z"));
+
+  // Lo que le falta al camión, con el tráfico de ahora. Se vuelve a pedir en cada vuelta: el servidor recalcula cada 5 minutos.
+  const textoLlegada = (llegada) => llegada && el("div", {},
+    ...llegada.paradas.filter((parada) => parada.llega_en).map((parada) => el("span", { class: "signal " + (parada.tarde ? "is-warn" : "") },
+      "Llega a " + parada.nombre + " el " + hora(parada.llega_en) + (parada.tarde ? ", después de lo previsto (" + hora(parada.prevista) + ")" : ""))),
+    el("span", { class: "signal muted" }, "Faltan " + llegada.distancia_km.toLocaleString("es-ES", { useGrouping: "always" }) + " km"
+      + (llegada.trafico_min >= 5 ? ", con " + duracion(llegada.trafico_min) + " de demora por el tráfico" : "")
+      + ". Cuenta una hora por parada y no los descansos del chofer."));
+
   // ---------- Mapa ----------
 
   const abrirMapa = (viajesIniciales) => {
@@ -83,6 +94,7 @@ window.TracPremiumUbicacion = (panel) => {
     let paradas = [];
     const marcadores = new Map();
     const caminos = new Map(); // ref: recorrido ya recibido
+    const llegadas = new Map(); // ref: última llegada calculada
     const aviso = el("p", { class: "map-note", role: "status" }, "Cargando el mapa…");
     const lienzo = el("div", { class: "map-canvas" });
     const lista = el("div", { class: "map-list" });
@@ -139,9 +151,11 @@ window.TracPremiumUbicacion = (panel) => {
 
     const pintarCaminos = () => {
       if (!listo) return;
+      const conLinea = viajes.filter((viaje) => caminos.get(viaje.ref) && caminos.get(viaje.ref).linea);
+      if (conLinea.length) objeto.getSource("recorridos").attribution = TracPremiumMapa.CREDITO_RUTAS;
       objeto.getSource("recorridos").setData({
         type: "FeatureCollection",
-        features: viajes.filter((viaje) => caminos.get(viaje.ref) && caminos.get(viaje.ref).linea).map((viaje) => ({
+        features: conLinea.map((viaje) => ({
           type: "Feature",
           properties: { ref: viaje.ref },
           geometry: { type: "LineString", coordinates: caminos.get(viaje.ref).linea },
@@ -162,12 +176,21 @@ window.TracPremiumUbicacion = (panel) => {
       if (objeto && !movido) encuadrar(viajes, false);
     };
 
+    const traerLlegadas = async () => {
+      await Promise.all(viajes.map(async ({ ref }) => {
+        const { llegada } = await panel.api("GET", "/transportista/viajes/" + ref + "/llegada").catch(() => ({ llegada: null }));
+        llegadas.set(ref, llegada);
+      }));
+      if (!cerrado) pintarLista();
+    };
+
     const pintarLista = () => {
       if (lista.contains(document.activeElement)) return; // no sacarle el foco a quien está usando la lista
       lista.replaceChildren(...viajes.map((viaje) => el("div", { class: "panel-row" + (viaje.ref === elegido ? " is-on" : ""), "data-ref": viaje.ref },
         el("div", { class: "panel-row-main" },
           ...datos(viaje).childNodes,
-          textoRecorrido(caminos.get(viaje.ref)) && el("span", { class: "signal muted" }, textoRecorrido(caminos.get(viaje.ref)))),
+          textoRecorrido(caminos.get(viaje.ref)) && el("span", { class: "signal muted" }, textoRecorrido(caminos.get(viaje.ref))),
+          textoLlegada(llegadas.get(viaje.ref))),
         el("div", { class: "panel-row-actions" },
           panel.button("Ver en el mapa", () => destacar(viaje.ref, true), "btn-outline only-map"),
           enlaceGoogle(viaje)))));
@@ -208,6 +231,7 @@ window.TracPremiumUbicacion = (panel) => {
     ventana("Dónde están tus camiones", viajes.length > 1 ? "Tocá un camión para destacarlo." : "", contenido);
     const dialogo = contenido.closest("dialog");
     dialogo.classList.add("is-wide");
+    traerLlegadas();
 
     mapa = {
       pintar: (nuevos) => {
@@ -216,6 +240,7 @@ window.TracPremiumUbicacion = (panel) => {
         pintarLista();
         pintarCaminos();
         traerCaminos();
+        traerLlegadas();
       },
     };
     dialogo.addEventListener("close", () => {
@@ -232,7 +257,7 @@ window.TracPremiumUbicacion = (panel) => {
       objeto = TracPremiumMapa.crear(maplibregl, { container: lienzo, bounds: limites, fitBoundsOptions: ENCUADRE });
       objeto.once("style.load", () => {
         const rotulos = objeto.getStyle().layers.find((capa) => capa.type === "symbol");
-        objeto.addSource("recorridos", { type: "geojson", attribution: '<a href="https://www.geoapify.com/" target="_blank" rel="noopener">Recorridos: Geoapify</a>', data: { type: "FeatureCollection", features: [] } });
+        objeto.addSource("recorridos", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         objeto.addLayer({
           id: "recorridos",
           type: "line",
