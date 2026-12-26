@@ -1,9 +1,9 @@
 /* Naves: panel del dueño (pages/panel-nave.html) y sección Naves del transportista */
 
-.is-good { color: #1e5b2c; }
-.badge.is-ok { background: #e2efe3; color: #1e5b2c; }
+.is-good { color: var(--good); }
+.badge.is-ok { background: var(--good-soft); color: var(--good); }
 .badge.is-dark { background: var(--black-soft); color: #fff; }
-.badge.is-stored { background: #ded6c4; color: #3a3326; }
+.badge.is-stored { background: var(--stored); color: var(--ink); }
 
 .home > *,
 .nave-cards > *,
@@ -24,6 +24,8 @@
 .nave-need { margin: 0; font-size: 1.1rem; font-weight: 700; }
 
 .plan { display: block; width: 100%; max-height: 62vh; }
+/* El plano se dibuja en tinta oscura: en modo oscuro va sobre papel claro. */
+[data-tema="oscuro"] .plan { border-radius: .7rem; background: #f7f5ef; }
 .panel-dialog .plan { max-height: 38vh; margin-bottom: 1rem; }
 
 .nave-truck {
@@ -67,19 +69,19 @@
 .day:hover,
 .month:hover { background: var(--background); }
 .day[aria-pressed="true"],
-.month[aria-pressed="true"] { border-color: var(--gold-600); background: #fbf0d0; }
-.day-bar { display: flex; align-items: flex-end; width: 28px; height: 44px; border-radius: 4px; background: #ebe7dc; overflow: hidden; }
-.day-bar span { width: 100%; background: #3a3326; }
+.month[aria-pressed="true"] { border-color: var(--gold-600); background: var(--soft); }
+.day-bar { display: flex; align-items: flex-end; width: 28px; height: 44px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.day-bar span { width: 100%; background: var(--meter); }
 
 .nave-space { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; gap: 1.25rem; }
-.nave-meter { height: 10px; border-radius: 5px; background: #ebe7dc; overflow: hidden; }
-.nave-meter div { height: 100%; background: #3a3326; }
+.nave-meter { height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; }
+.nave-meter div { height: 100%; background: var(--meter); }
 
 .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: 0; padding: 0; list-style: none; font-size: .93rem; }
 .legend li { display: flex; align-items: center; gap: .45rem; }
 .legend span { width: 18px; height: 18px; border-radius: 4px; }
-.legend .is-income { background: #b08424; }
-.legend .is-cost { background: #57503f; }
+.legend .is-income { background: var(--income); }
+.legend .is-cost { background: var(--cost); }
 
 .stock {
   display: flex;
@@ -110,7 +112,7 @@
 .facts dt { color: var(--muted); font-size: .9rem; }
 .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .nave-dock { max-width: 260px; }
-.nave-due { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .8rem 1rem; border-radius: .7rem; background: #fbf0d0; }
+.nave-due { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .8rem 1rem; border-radius: .7rem; background: var(--soft); }
 .nave-paid { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
 
 /* ---------- Llegadas ---------- */
@@ -124,17 +126,17 @@
 
 .nave-gain.nave-gain { font-size: 1.7rem; }
 .months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; }
-.month-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: 100%; height: 150px; border-bottom: 1px solid #b9af99; }
-.month-bars i { width: min(26px, 40%); border-radius: 4px 4px 0 0; background: #b08424; }
-.month-bars i + i { background: #57503f; }
+.month-bars { display: flex; align-items: flex-end; justify-content: center; gap: 2px; width: 100%; height: 150px; border-bottom: 1px solid var(--field-border); }
+.month-bars i { width: min(26px, 40%); border-radius: 4px 4px 0 0; background: var(--income); }
+.month-bars i + i { background: var(--cost); }
 .nave-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 1.25rem; }
 .nave-cost { display: flex; align-items: center; gap: 1rem; padding: .7rem 0; }
 .nave-cost > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .nave-cost + .nave-cost,
 .nave-line + .nave-line { border-top: 1px solid var(--border); }
 .nave-line + .nave-line { padding-top: 1rem; }
-.nave-goal { position: relative; height: 10px; margin: .4rem 0; border-radius: 5px; background: #ebe7dc; }
-.nave-goal span { display: block; height: 100%; border-radius: 5px; background: #b08424; }
+.nave-goal { position: relative; height: 10px; margin: .4rem 0; border-radius: 5px; background: var(--track); }
+.nave-goal span { display: block; height: 100%; border-radius: 5px; background: var(--income); }
 .nave-goal i { position: absolute; top: -4px; width: 3px; height: 18px; background: var(--ink); }
 
 /* ---------- Registrar y buscar ---------- */
@@ -148,7 +150,7 @@
 .nave-group legend { padding: 0; font-weight: 700; }
 .nave-map { height: 260px; min-height: 0; margin-top: .75rem; }
 .nave-photos { display: flex; gap: .4rem; }
-.nave-photos img { width: 56px; height: 56px; border-radius: .4rem; background: #ebe7dc; object-fit: cover; }
+.nave-photos img { width: 56px; height: 56px; border-radius: .4rem; background: var(--track); object-fit: cover; }
 .nave-search { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 1rem; }
 
 @media (max-width: 860px) {
