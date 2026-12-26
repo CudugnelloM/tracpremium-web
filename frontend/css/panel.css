@@ -435,6 +435,7 @@
 .ranking li > div strong:last-child { white-space: nowrap; }
 .ranking-bar { display: block; height: 8px; margin: .3rem 0; border-radius: 4px; background: var(--track); }
 .ranking-bar span { display: block; height: 100%; border-radius: 4px; background: var(--income); }
+.ranking .btn { display: flex; width: max-content; margin-top: .5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Orden de carga ---------- */
