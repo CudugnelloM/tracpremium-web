@@ -36,7 +36,7 @@
       if (error.status === 401) leave();
       // Se puede mirar pero no guardar hasta que TracPremium apruebe la documentación de la cuenta.
       if (error.data && error.data.code === "OPERATIONAL_ACCESS_DENIED") {
-        error.message += " La documentación de tu cuenta se carga desde la app de TracPremium.";
+        error.message += window.TracPremiumCarga ? " Revisá tus documentos en Mis datos." : " La documentación de tu cuenta se carga desde la app de TracPremium.";
       }
       throw error;
     }
@@ -78,7 +78,6 @@
   // ---------- Secciones ----------
 
   const TIPOS_VEHICULO = ["Tractora", "Rígido", "Furgón", "Furgoneta", "Semirremolque", "Remolque"];
-  // La API reemplaza la ficha entera: lo que el formulario no muestra se reenvía como estaba.
   const OCULTOS_VEHICULO = [
     "peso_actual_kg", "peso_por_eje_kg", "cantidad_remolques",
     "categoria_tunel", "mercancia_peligrosa", "mercancia_peligrosa_tipo",
@@ -100,6 +99,8 @@
       hecho: "Vehículo dado de baja.",
       nota: "Las medidas y los pesos se usan para calcular rutas aptas para el vehículo.",
       documentos: "Si falta uno obligatorio o está vencido, el vehículo no está en regla para viajar.",
+      // La API reemplaza la ficha entera: lo que el formulario no muestra se reenvía como estaba.
+      conservar: (v) => Object.fromEntries(OCULTOS_VEHICULO.map((campo) => [campo, v[campo]])),
       campos: [
         { name: "matricula", label: "Matrícula", max: 20 },
         { name: "tipo_vehiculo", label: "Tipo", options: TIPOS_VEHICULO },
@@ -164,7 +165,7 @@
 
   // Lo que panel.js les presta a las demás secciones.
   const utiles = {
-    el, button, api, unir, numero, euros, avisar, conBoton, fecha, hoyEnEspana,
+    el, button, api, unir, numero, euros, avisar, conBoton, fecha, hoyEnEspana, paraBuscar,
     ventana: (...args) => abrir(...args),
     cerrarVentana: () => cerrar(),
     marcarVentana: (valor) => { sucio = valor; },
@@ -172,6 +173,7 @@
     recargar: () => cargar(),
     refrescar: () => refrescar(),
     verArchivo: (...args) => verArchivo(...args),
+    abrirFicha: (...args) => abrirFicha(...args),
     encabezar: ({ titulo, bajada }) => {
       if (titulo) $("title").textContent = titulo;
       if (bajada === undefined) return;
@@ -184,11 +186,10 @@
     const costos = TracPremiumCostos(utiles);
     // Viajes tiene su propia lista y formulario: ver panel-viajes.js.
     const viajes = TracPremiumViajes({
-      ...utiles, paraBuscar, costos,
+      ...utiles, costos,
       archivo: (url) => TracPremiumAuthAPI.getFile(url, session.token),
       recargar: async () => { await cargar(); return registros; },
       agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
-      abrirFicha: (...args) => abrirFicha(...args),
     });
     const ubicacion = TracPremiumUbicacion({
       ...utiles,
@@ -215,8 +216,9 @@
     };
   };
 
-  // En la página del dueño de nave las secciones son otras: ver panel-nave.js.
-  const SECCIONES = window.TracPremiumNave ? window.TracPremiumNave(utiles) : armarFlota();
+  // En las páginas del dueño de nave y del dueño de carga las secciones son otras.
+  const deOtroRol = window.TracPremiumNave || window.TracPremiumCarga;
+  const SECCIONES = deOtroRol ? deOtroRol(utiles) : armarFlota();
 
   let clave;
   let filtro;
@@ -539,7 +541,7 @@
         return;
       }
       const datos = Object.fromEntries(actual.campos.map((campo) => [campo.name, campo.oculto && campo.oculto(form) ? "" : form[campo.name].value.trim()]));
-      if (registro && cual === "vehiculos") OCULTOS_VEHICULO.forEach((campo) => { datos[campo] = registro[campo]; });
+      if (registro && actual.conservar) Object.assign(datos, actual.conservar(registro, datos));
 
       conBoton(guardar, "Guardando…", async () => {
         const respuesta = await api(registro ? "PUT" : "POST", actual.path + (registro ? "/" + registro.id : ""), datos);

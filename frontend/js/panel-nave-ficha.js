@@ -5,7 +5,6 @@ window.TracPremiumNaveFicha = (panel) => {
   const FOTOS = 3;
   const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
   const MAX_FOTO = 5 * 1024 * 1024;
-  const ESPANA = { center: [-3.7, 40.2], zoom: 4.6 };
 
   const cobros = (nave) => nave.formas_cobro.map((forma) => (forma === "efectivo" ? "en efectivo" : "por transferencia")).join(" o ");
 
@@ -150,57 +149,6 @@ window.TracPremiumNaveFicha = (panel) => {
 
   // ---------- Ficha ----------
 
-  const leerCoordenadas = (texto) => {
-    const partes = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(texto);
-    if (!partes) return null;
-    const [lat, lng] = [Number(partes[1]), Number(partes[2])];
-    return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
-  };
-
-  const ubicador = (inicial) => {
-    const lienzo = el("div", { class: "map-canvas nave-map" });
-    const aviso = el("p", { class: "muted", role: "status" }, "Cargando el mapa…");
-    const control = el("input", { id: "v-coordenadas", name: "coordenadas", autocomplete: "off", placeholder: "40.3083, -3.7327", required: true });
-    if (inicial) control.value = inicial.lat + ", " + inicial.lng;
-    let mapa = null;
-    let marca = null;
-
-    const marcar = (punto, mover) => {
-      if (!mapa) return;
-      if (!marca) {
-        marca = new window.maplibregl.Marker({ color: "#b08424", draggable: true }).setLngLat([punto.lng, punto.lat]).addTo(mapa);
-        marca.on("dragend", () => escribir(marca.getLngLat()));
-      } else marca.setLngLat([punto.lng, punto.lat]);
-      if (mover) mapa.jumpTo({ center: [punto.lng, punto.lat], zoom: Math.max(15, mapa.getZoom()) });
-    };
-    const escribir = ({ lat, lng }) => {
-      control.value = lat.toFixed(6) + ", " + lng.toFixed(6);
-      control.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-    control.addEventListener("change", () => {
-      const punto = leerCoordenadas(control.value);
-      if (punto) marcar(punto, true);
-    });
-
-    const nodo = el("div", {},
-      el("div", { class: "form-field" }, el("label", { for: "v-coordenadas" }, "Ubicación"), control,
-        el("span", { class: "muted" }, "Marcala tocando el mapa, o pegá las coordenadas de Google Maps (clic derecho sobre la nave).")),
-      aviso, lienzo);
-
-    TracPremiumMapa.cargar().then((maplibregl) => {
-      if (!lienzo.isConnected) return;
-      mapa = TracPremiumMapa.crear(maplibregl, { container: lienzo, ...(inicial ? { center: [inicial.lng, inicial.lat], zoom: 15 } : ESPANA) });
-      mapa.once("load", () => { aviso.hidden = true; });
-      mapa.on("click", ({ lngLat }) => { marcar(lngLat); escribir(lngLat); });
-      const punto = leerCoordenadas(control.value);
-      if (punto) marcar(punto, !inicial);
-    }).catch(() => {
-      aviso.textContent = "No pudimos cargar el mapa. Pegá las coordenadas a mano.";
-      lienzo.hidden = true;
-    });
-    return nodo;
-  };
-
   // Cambiar de sección esconde el aviso que hubiera: el nuevo se muestra después.
   const volver = (mensaje) => {
     window.addEventListener("hashchange", () => avisar(mensaje), { once: true });
@@ -252,13 +200,18 @@ window.TracPremiumNaveFicha = (panel) => {
       }).catch((fallo) => mostrarError(fallo.message));
     }, "btn-danger");
 
+    const ubicador = window.TracPremiumUbicador(panel, {
+      id: "v-coordenadas",
+      ayuda: "Marcala tocando el mapa, o pegá las coordenadas de Google Maps (clic derecho sobre la nave).",
+      inicial: nave && Number.isFinite(nave.lat) && nave.lat !== 0 ? nave : null,
+    });
     const form = el("form", { class: "nave-form", novalidate: true },
       el("div", { class: "panel-card nave-card" },
         el("div", { class: "nave-grid" },
           campo("nombre", "Nombre", { maxlength: 100, placeholder: "Nave Norte" }),
           campo("ciudad", "Ciudad", { maxlength: 120 }),
           campo("direccion", "Dirección", { maxlength: 200 }, "is-wide")),
-        ubicador(nave && Number.isFinite(nave.lat) && nave.lat !== 0 ? nave : null)),
+        ubicador.nodo),
       el("div", { class: "panel-card nave-card" },
         el("div", { class: "nave-grid" },
           medida("largo", "Largo (m)", 6, 300), medida("ancho", "Ancho (m)", 6, 200), medida("alto", "Alto para guardar (m)", 2, 30), medida("muelles", "Muelles", 0, 50, "1")),
@@ -318,7 +271,7 @@ window.TracPremiumNaveFicha = (panel) => {
         if (control.type === "number" && !control.checkValidity()) {
           return [control, nombre + ": tiene que ser un número entre " + numero(control.min) + " y " + numero(control.max) + (control.step === "1" ? ", sin decimales." : ".")];
         }
-        if (control.name === "coordenadas" && !leerCoordenadas(control.value)) return [control, "Ubicación: tocá el mapa, o pegá algo como 40.3083, -3.7327."];
+        if (control.name === "coordenadas" && !ubicador.punto()) return [control, "Ubicación: tocá el mapa, o pegá algo como 40.3083, -3.7327."];
       }
       if (!plano.entra(leer())) return [form.elements.fondo, "Con esos pasillos y esa zona de carga no queda lugar para guardar."];
       if (!form.elements.transferencia.checked && !form.elements.efectivo.checked) return [form.elements.transferencia, "Elegí al menos una forma de cobro."];
@@ -345,7 +298,7 @@ window.TracPremiumNaveFicha = (panel) => {
       const valor = (name) => form.elements[name].value.trim();
       const cuerpo = {
         ...Object.fromEntries(["nombre", "direccion", "ciudad", "precio", "minimo", "abre", "cierra", "sentido", ...DIBUJO].map((name) => [name, valor(name)])),
-        ...leerCoordenadas(valor("coordenadas")),
+        ...ubicador.punto(),
         ...Object.fromEntries(ESPECIALES.map(([clave]) => [clave, form.elements[clave].checked])),
         formas_cobro: ["transferencia", "efectivo"].filter((forma) => form.elements[forma].checked),
       };

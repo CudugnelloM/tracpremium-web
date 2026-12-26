@@ -127,8 +127,6 @@
 
 .muted { color: var(--muted); font-size: .93rem; }
 .is-bad { color: var(--bad); }
-.date-alert { grid-column: 1 / -1; margin: 0 0 1rem; font-weight: 600; }
-.date-alert:empty { display: none; }
 .is-warn { color: var(--warn); }
 .panel-empty { padding: 2rem 0; text-align: center; }
 .panel-empty p { margin: 0 0 1rem; }
@@ -210,7 +208,7 @@
 .trip-loads li + li { margin-top: .6rem; }
 .trip-loads li > div { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
 
-.trip-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: .75rem; margin-bottom: .9rem; }
+.trip-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: .75rem; margin-bottom: .9rem; }
 
 .trip-slot {
   display: flex;
@@ -448,3 +446,56 @@
 .load-order li > * { display: block; }
 .load-order .muted { color: var(--soft-ink); }
 .load-order p { margin: .7rem 0 0; font-size: .95rem; }
+
+/* ---------- Lugares en el mapa y recorrido ---------- */
+
+.is-good { color: var(--good); }
+.trip-slot.is-place { flex-wrap: wrap; }
+.trip-slot.is-place > div:first-child { flex: 1 1 200px; }
+.trip-drop { margin-top: .4rem; }
+.hour-note { display: block; min-height: 1.5em; margin-top: .3rem; font-size: .9rem; }
+.hour-note .btn { display: block; margin-top: .4rem; }
+.hour-note:empty { display: none; }
+/* Con la nota debajo, los campos se alinean por arriba. */
+.dialog-grid:has(.hour-note) { align-items: start; }
+.route { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 1.1rem; }
+.route-total { display: block; margin-bottom: .6rem; }
+.route-map { height: 340px; }
+.load-order .is-bad.is-bad { color: var(--bad); }
+
+.map-number {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 .45rem;
+  border: 2px solid #fff;
+  border-radius: 1rem;
+  background: #1f4fa3;
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 700;
+  box-shadow: 0 1px 5px rgba(10,9,8,.4);
+}
+
+.map-number span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  max-width: 150px;
+  margin-top: 2px;
+  padding: .05rem .4rem;
+  border-radius: .35rem;
+  background: rgba(255,255,255,.92);
+  color: #173b7a;
+  font-size: .8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 760px) {
+  .route { grid-template-columns: minmax(0, 1fr); }
+  .route-map { height: 280px; }
+}

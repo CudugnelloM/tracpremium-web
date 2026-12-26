@@ -2,9 +2,11 @@
 window.TracPremiumViajes = (panel) => {
   const { el, button, api, unir, numero, paraBuscar, avisar, conBoton } = panel;
   const PATH = "/transportista/viajes";
+  const LUGARES = "/transportista/lugares";
 
   const RANURAS = { chofer: "Chofer", vehiculo: "Vehículo", remolque: "Remolque" };
   const DOCUMENTOS = { DECA: "DeCA", ECMR: "eCMR" };
+  const HORAS = ["carga_en", "descarga_en"];
   const CLASES_ADR = ["1", "2.1", "2.2", "2.3", "3", "4.1", "4.2", "4.3", "5.1", "5.2", "6.1", "6.2", "7", "8", "9"];
 
   // ---------- Textos ----------
@@ -20,7 +22,7 @@ window.TracPremiumViajes = (panel) => {
     return viaje.inicio.slice(0, 10) === viaje.fin.slice(0, 10) ? dia(viaje.inicio) : dia(viaje.inicio) + " al " + dia(viaje.fin);
   };
 
-  const { ciudad: enCiudad, deCarga, detalle: detalleLugar, enCarga } = TracPremiumTextoLugar;
+  const { ciudad: enCiudad, deCarga, enCarga, enMapa } = TracPremiumTextoLugar;
   const recorrido = (viaje) => enCiudad(viaje.cargas[0], "origen") + " a " + enCiudad(viaje.cargas[viaje.cargas.length - 1], "destino");
 
   const estado = (viaje) => {
@@ -36,43 +38,7 @@ window.TracPremiumViajes = (panel) => {
 
   const documentos = window.TracPremiumDocumentos({ ...panel, recorrido });
 
-  // ---------- Elegir de una lista (chofer, vehículo, cliente) ----------
-
-  const elegir = ({ titulo, bajada, opciones, alElegir, vacio, extra }) => {
-    const error = el("p", { class: "form-error", role: "alert" });
-    const lista = el("div", { class: "pick-list" });
-    const buscar = el("input", { type: "search", id: "pickSearch", autocomplete: "off" });
-    const pintar = () => {
-      const buscado = paraBuscar(buscar.value);
-      const visibles = opciones.filter((opcion) => paraBuscar(opcion.nombre + opcion.detalle).includes(buscado));
-      lista.replaceChildren(...visibles.map((opcion) => {
-        const nota = opcion.motivo || opcion.aviso || opcion.nota || (opcion.elegido ? "Elegido ahora" : "");
-        const boton = el("button", {
-          type: "button",
-          class: "pick-option",
-          disabled: Boolean(opcion.motivo),
-          onclick: () => conBoton(boton, "Guardando…", () => alElegir(opcion)).catch((fallo) => {
-            pintar(); // conBoton dejó solo el texto del botón
-            error.textContent = fallo.message;
-            error.classList.add("is-visible");
-          }),
-        },
-        el("strong", {}, opcion.nombre),
-        opcion.detalle && el("span", { class: "muted" }, opcion.detalle),
-        nota && el("span", { class: opcion.motivo ? "is-bad" : opcion.aviso ? "is-warn" : "muted" }, nota));
-        if (!opcion.editar) return boton;
-        const editar = button("Editar", opcion.editar);
-        editar.setAttribute("aria-label", "Editar " + unir(opcion.nombre, opcion.detalle));
-        return el("div", { class: "pick-row" }, boton, editar);
-      }));
-      if (!visibles.length) lista.append(el("p", { class: "muted" }, opciones.length ? "No hay resultados." : vacio));
-    };
-    buscar.addEventListener("input", pintar);
-    pintar();
-    panel.ventana(titulo, bajada,
-      el("div", { class: "form-field" }, el("label", { for: "pickSearch" }, "Buscar"), buscar), error, lista, extra);
-    buscar.focus();
-  };
+  const elegir = window.TracPremiumElegir(panel);
 
   const abrirAsignacion = async (viaje, para) => {
     const { opciones } = await api("GET", PATH + "/" + viaje.ref + "/opciones/" + para);
@@ -119,7 +85,37 @@ window.TracPremiumViajes = (panel) => {
     await cambiarEstado(viaje, "/salida", "Viaje en curso.")();
   };
 
-  const filaCarga = (carga) => el("li", {},
+  // Una carga de TracPremium con varias entregas: el dueño ve cada una cuando se marca acá.
+  const abrirEntrega = (viaje, carga) => {
+    const error = el("p", { class: "form-error", role: "alert" });
+    const archivo = el("input", { type: "file", id: "albaran", accept: "application/pdf,image/jpeg,image/png" });
+    const guardar = button("Marcar entregada", () => conBoton(guardar, "Guardando…", async () => {
+      error.classList.remove("is-visible");
+      const datos = new FormData();
+      if (archivo.files[0]) datos.append("documento", archivo.files[0]);
+      await api("POST", PATH + "/" + viaje.ref + "/entregas/" + carga.entrega_id, datos);
+      panel.cerrarVentana();
+      avisar("Entrega marcada. El dueño de la carga ya la ve.");
+      await panel.recargar();
+    }).catch((fallo) => {
+      error.textContent = fallo.message;
+      error.classList.add("is-visible");
+    }), "btn-primary is-last");
+    panel.ventana("Entrega a " + (carga.destinatario || carga.destino), enCiudad(carga, "destino"),
+      el("div", { class: "form-field" }, el("label", { for: "albaran" }, "Albarán firmado (opcional)"), archivo, el("span", { class: "muted" }, "Foto, JPG, PNG o PDF.")),
+      error, el("div", { class: "dialog-actions" }, guardar));
+  };
+
+  const estadoEntrega = (viaje, carga) => {
+    if (!carga.entrega_id) return null;
+    if (carga.entregada_en) return el("span", { class: "is-good" }, "Entregada el " + momento(carga.entregada_en));
+    if (viaje.estado !== "en_curso") return null;
+    const boton = button("Marcar entregada", () => abrirEntrega(viaje, carga));
+    boton.setAttribute("aria-label", "Marcar entregada, " + (carga.destinatario || carga.destino));
+    return el("div", { class: "trip-drop" }, boton);
+  };
+
+  const filaCarga = (viaje) => (carga) => el("li", {},
     el("div", {},
       el("strong", {}, carga.cliente.razon_social),
       carga.prioritaria && el("span", { class: "badge is-alert" }, "Prioritaria"),
@@ -127,7 +123,9 @@ window.TracPremiumViajes = (panel) => {
     el("span", {}, enCiudad(carga, "origen") + " a " + enCiudad(carga, "destino")),
     el("span", { class: "muted" }, "Carga: " + momento(carga.carga_en) + " · Descarga: " + momento(carga.descarga_en)),
     el("span", { class: "muted" }, unir(carga.mercancia, carga.bultos && numero(carga.bultos) + " bultos", kilos(carga.peso_kg), carga.destinatario && "para " + carga.destinatario)),
-    carga.adr && el("span", { class: "is-warn" }, textoAdr(carga.adr)));
+    unir(carga.contacto, carga.telefono) && el("span", { class: "muted" }, "Contacto: " + unir(carga.contacto, carga.telefono)),
+    carga.adr && el("span", { class: "is-warn" }, textoAdr(carga.adr)),
+    estadoEntrega(viaje, carga));
 
   // Con varias cargas, cuál sube primero para que cada una quede a mano al llegar.
   const ordenDeCarga = (cargas) => {
@@ -197,7 +195,7 @@ window.TracPremiumViajes = (panel) => {
             kilos(viaje.peso_kg),
             propio ? DOCUMENTOS[viaje.tipo_documento] : "Asignado en TracPremium"))),
         el("span", { class: "badge " + clase }, texto)),
-      el("ul", { class: "trip-loads" }, ...viaje.cargas.map(filaCarga)),
+      el("ul", { class: "trip-loads" }, ...viaje.cargas.map(filaCarga(viaje))),
       viaje.estado !== "terminado" && ordenDeCarga(viaje.cargas),
       el("div", { class: "trip-slots" }, ranura(viaje, "chofer"), ranura(viaje, "vehiculo"),
         (viaje.remolque_posible || viaje.remolque) && ranura(viaje, "remolque")),
@@ -210,7 +208,10 @@ window.TracPremiumViajes = (panel) => {
   // ---------- Formulario ----------
 
   const formulario = (viaje, clientes, guardados) => {
-    const lugares = window.TracPremiumLugares(panel, elegir, guardados);
+    const lugares = window.TracPremiumLugares(panel, elegir, { ...guardados, path: LUGARES });
+    const guia = window.TracPremiumRecorrido.guia(panel, {
+      path: LUGARES, falta: "Con los lugares confirmados en el mapa y la hora de la primera carga, acá se arma el recorrido con las demás horas.",
+    });
     let contador = 0;
     const form = el("form", { class: "trip-form", novalidate: true });
     const cargas = el("div");
@@ -254,7 +255,6 @@ window.TracPremiumViajes = (panel) => {
         caja.cliente = cliente;
         nombreCliente.textContent = cliente ? cliente.razon_social : "Sin elegir";
         elegirCliente.textContent = cliente ? "Cambiar cliente" : "Elegir cliente";
-        pintarOrden();
       };
       const abrirClientes = () => elegir({
         titulo: "Elegir cliente",
@@ -263,47 +263,35 @@ window.TracPremiumViajes = (panel) => {
         extra: button("Agregar cliente nuevo", () => panel.agregarCliente(({ cliente }) => {
           clientes.push(cliente);
           ponerCliente(cliente);
+          pintarOrden();
           panel.marcarCambios(true);
           elegirCliente.focus();
         })),
         alElegir: async (cliente) => {
           ponerCliente(cliente);
+          pintarOrden();
           panel.marcarCambios(true);
           panel.cerrarVentana();
           elegirCliente.focus();
         },
       });
-      ponerCliente(carga.cliente || null);
-
       const ranuraLugar = (campo, titulo) => {
-        const ciudad = el("strong");
-        const donde = el("span", { class: "muted" });
-        const cual = titulo.toLowerCase();
-        const poner = (lugar) => {
-          caja[campo] = lugar;
-          ciudad.textContent = lugar ? lugar.ciudad : "Sin elegir";
-          donde.textContent = lugar ? detalleLugar(lugar) : "";
-          boton.textContent = lugar ? "Cambiar" : "Elegir";
-          boton.setAttribute("aria-label", boton.textContent + " " + cual);
-        };
-        const boton = button("Elegir", () => lugares.abrir({
-          titulo: "Elegir " + cual,
-          actual: caja[campo],
-          cliente: caja.cliente && clientes.find(({ id }) => id === caja.cliente.id), // el del viaje viene sin dirección
-          alElegir: (lugar) => {
-            poner(lugar);
+        caja[campo] = lugares.ranura({
+          campo,
+          titulo,
+          lugar: deCarga(carga, campo),
+          cliente: () => caja.cliente && clientes.find(({ id }) => id === caja.cliente.id), // el del viaje viene sin dirección
+          alCambiar: () => {
             mostrarError("");
             revisarPaises();
-            pintarOrden();
+            armarRecorrido();
             panel.marcarCambios(true);
-            boton.focus();
           },
-        }));
-        boton.dataset.lugar = campo;
-        poner(deCarga(carga, campo));
-        return el("div", { class: "trip-slot" }, el("div", {}, el("span", { class: "muted" }, titulo), ciudad, donde), boton);
+        });
+        return caja[campo].nodo;
       };
 
+      ponerCliente(carga.cliente || null);
       const datosAdr = el("div", { class: "dialog-grid", hidden: !carga.adr },
         campo(n, "un", "Número ONU", adr.un, { maxlength: 7, placeholder: "UN 1263" }, "is-third"),
         campo(n, "clase", "Clase", adr.clase, {
@@ -317,7 +305,7 @@ window.TracPremiumViajes = (panel) => {
       const quitar = button("Quitar carga", () => {
         caja.remove();
         numerar();
-        pintarOrden();
+        armarRecorrido();
         panel.marcarCambios(true);
       }, "btn-danger");
       quitar.dataset.quitar = "si";
@@ -339,11 +327,14 @@ window.TracPremiumViajes = (panel) => {
           casilla("c" + n + "-prioritaria", "Es prioritaria", carga.prioritaria),
           casilla("c" + n + "-adr", "Es mercancía peligrosa (ADR)", carga.adr, (event) => { datosAdr.hidden = !event.target.checked; })),
         datosAdr, quitar);
-      const bajada = caja.querySelector('[data-campo="descarga_en"]');
-      bajada.closest(".form-field").after(el("p", { class: "is-bad date-alert", id: bajada.id + "-aviso", role: "status" }));
-      bajada.setAttribute("aria-describedby", bajada.id + "-aviso");
+      HORAS.forEach((nombre) => {
+        const control = caja.querySelector('[data-campo="' + nombre + '"]');
+        control.after(el("div", { class: "hour-note", id: control.id + "-nota", role: "status" }));
+        control.setAttribute("aria-describedby", control.id + "-nota");
+      });
+      // Al salir del campo, para no reordenar con la hora a medio escribir.
       caja.addEventListener("focusout", (event) => {
-        if (["carga_en", "descarga_en"].includes(event.target.dataset.campo)) revisarFechas(caja);
+        if (HORAS.includes(event.target.dataset.campo)) armarRecorrido();
       });
       cargas.append(caja);
       return caja;
@@ -357,23 +348,23 @@ window.TracPremiumViajes = (panel) => {
         return {
           cliente: caja.cliente || { razon_social: "Carga " + (indice + 1) },
           carga_en: valor("carga_en"), descarga_en: valor("descarga_en"),
-          ...(caja.origen && enCarga(caja.origen, "origen")), ...(caja.destino && enCarga(caja.destino, "destino")),
+          ...(caja.origen.lugar() && enCarga(caja.origen.lugar(), "origen")), ...(caja.destino.lugar() && enCarga(caja.destino.lugar(), "destino")),
         };
       }));
       orden.replaceChildren(...(vista ? [vista] : []));
     };
 
-    const fechasAlReves = (carga_en, descarga_en) => carga_en && descarga_en && descarga_en <= carga_en
-      ? "descarga el " + momento(descarga_en) + ", pero recién se carga el " + momento(carga_en) + ". Corregí una de las dos fechas." : "";
-
-    // Al salir del campo, para no avisar con la fecha a medio escribir.
-    const revisarFechas = (caja) => {
-      const [sube, baja] = ["carga_en", "descarga_en"].map((nombre) => caja.querySelector('[data-campo="' + nombre + '"]'));
-      const texto = fechasAlReves(sube.value, baja.value);
-      const aviso = caja.querySelector(".date-alert");
-      aviso.textContent = texto && texto[0].toUpperCase() + texto.slice(1);
-      if (texto) baja.setAttribute("aria-invalid", "true");
-      else baja.removeAttribute("aria-invalid");
+    // El camino más corto con las horas que falten; las escritas se respetan.
+    const armarRecorrido = () => {
+      guia.actualizar(cajas().flatMap((caja, indice) => [["carga", "origen", "carga_en"], ["descarga", "destino", "descarga_en"]].map(([tipo, campo, hora]) => {
+        const lugar = caja[campo].lugar();
+        const control = caja.querySelector('[data-campo="' + hora + '"]');
+        return {
+          carga: indice, tipo, control, nota: control.nextElementSibling,
+          nombre: lugar ? lugar.nombre || lugar.ciudad : "", punto: enMapa(lugar) ? { lat: lugar.lat, lng: lugar.lng } : null,
+        };
+      })));
+      pintarOrden();
     };
 
     const numerar = () => cajas().forEach((caja, indice, todas) => {
@@ -397,7 +388,7 @@ window.TracPremiumViajes = (panel) => {
 
     // Avisa, no traba: qué documento lleva lo decide la empresa.
     const revisarPaises = () => cajas().forEach((caja) => {
-      const [sube, baja] = [caja.origen, caja.destino].map((lugar) => (lugar && lugar.pais) || "");
+      const [sube, baja] = [caja.origen, caja.destino].map((ranura) => (ranura.lugar() || {}).pais || "");
       const { pais } = TracPremiumTextoLugar;
       caja.querySelector("[data-hora]").hidden = !lugares.otraHora(sube) && !lugares.otraHora(baja);
       const cruza = sube && baja && sube !== baja && !esEcmr();
@@ -417,9 +408,11 @@ window.TracPremiumViajes = (panel) => {
       const lleva = caja.querySelector('[id$="-adr"]').checked;
       if (!caja.cliente) falla("elegí el cliente.", caja.querySelector("button"));
       for (const [campo, nombre] of [["origen", "el lugar de carga"], ["destino", "el lugar de descarga"]]) {
-        if (!caja[campo]) falla("elegí " + nombre + ".", caja.querySelector('[data-lugar="' + campo + '"]'));
+        const boton = caja.querySelector('[data-lugar="' + campo + '"]');
+        if (!caja[campo].lugar()) falla("elegí " + nombre + ".", boton);
+        if (!enMapa(caja[campo].lugar())) falla("confirmá en el mapa " + nombre + ".", boton);
       }
-      const datos = { ...enCarga(caja.origen, "origen"), ...enCarga(caja.destino, "destino"), id_cliente: caja.cliente.id, prioritaria: caja.querySelector('[id$="-prioritaria"]').checked };
+      const datos = { ...enCarga(caja.origen.lugar(), "origen"), ...enCarga(caja.destino.lugar(), "destino"), id_cliente: caja.cliente.id, prioritaria: caja.querySelector('[id$="-prioritaria"]').checked };
       caja.querySelectorAll("[data-campo]").forEach((control) => {
         const { campo: nombre, etiqueta, opcional } = control.dataset;
         const deAdr = ["un", "clase", "grupo", "nombre"].includes(nombre);
@@ -431,7 +424,7 @@ window.TracPremiumViajes = (panel) => {
         else datos[nombre] = valor;
       });
       if (datos.descarga_en <= datos.carga_en) {
-        falla(fechasAlReves(datos.carga_en, datos.descarga_en), caja.querySelector('[data-campo="descarga_en"]'));
+falla("la descarga tiene que ser después de la carga.", caja.querySelector('[data-campo="descarga_en"]'));
       }
       return datos;
     };
@@ -446,7 +439,7 @@ window.TracPremiumViajes = (panel) => {
       const nueva = crearCarga({ cliente: ultima.cliente });
       numerar();
       ajustarDestinatario();
-      pintarOrden();
+      armarRecorrido();
       panel.marcarCambios(true);
       nueva.querySelector("button").focus();
     });
@@ -463,21 +456,15 @@ window.TracPremiumViajes = (panel) => {
 
     form.append(
       el("fieldset", { class: "load" }, el("legend", {}, "Tipo de documento"), el("div", { class: "checks" }, tipo("DECA"), tipo("ECMR")), ayuda),
-      cargas, agregar, orden, error,
+      cargas, agregar, guia.nodo, orden, error,
       el("div", { class: "dialog-actions" }, cancelar, button("Volver", () => { window.location.hash = "viajes"; }), guardar));
     (viaje ? viaje.cargas : [{}]).forEach((carga) => crearCarga(carga));
     numerar();
     ajustarDestinatario();
-    pintarOrden();
+    armarRecorrido();
 
     form.addEventListener("input", (event) => {
       event.target.removeAttribute("aria-invalid");
-      const { campo: nombre } = event.target.dataset;
-      // Si ya estaba avisado, el aviso se va en cuanto queda bien.
-      if (["carga_en", "descarga_en"].includes(nombre)) {
-        const caja = event.target.closest("fieldset");
-        if (caja.querySelector(".date-alert").textContent) revisarFechas(caja);
-      }
       mostrarError("");
       pintarOrden();
       panel.marcarCambios(true);
@@ -486,6 +473,7 @@ window.TracPremiumViajes = (panel) => {
       event.preventDefault();
       if (guardar.disabled) return;
       form.querySelectorAll("[aria-invalid]").forEach((control) => control.removeAttribute("aria-invalid"));
+      armarRecorrido(); // se puede guardar con Enter, sin salir del campo de la hora
       let datos;
       try {
         datos = { tipo_documento: form.elements.tipo_documento.value, cargas: cajas().map((caja, i, todas) => leer(caja, i, todas.length)) };

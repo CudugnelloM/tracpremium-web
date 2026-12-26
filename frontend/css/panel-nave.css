@@ -1,6 +1,5 @@
 /* Naves: panel del dueño (pages/panel-nave.html) y sección Naves del transportista */
 
-.is-good { color: var(--good); }
 .badge.is-ok { background: var(--good-soft); color: var(--good); }
 .badge.is-dark { background: var(--black-soft); color: #fff; }
 .badge.is-stored { background: var(--stored); color: var(--ink); }

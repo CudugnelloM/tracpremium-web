@@ -33,11 +33,12 @@
         return null;
       }
     },
-    // Página de entrada según el rol: el transportista y el dueño de nave van a su panel.
+    // Página de entrada según el rol: cada uno va a su panel.
     homeUrl: function () {
       var session = this.get();
       if (session && session.rol === ROLE_LABELS.transportista) return "./panel.html";
       if (session && session.rol === ROLE_LABELS.dueno_nave) return "./panel-nave.html";
+      if (session && session.rol === ROLE_LABELS.generador) return "./panel-carga.html";
       return "./cuenta.html";
     },
     clear: function () {
