@@ -1,0 +1,37 @@
+/* Panel del dueño de carga (pages/panel-carga.html). Comparte tarjetas y métricas con el de naves. */
+
+.steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.steps li { padding-top: .5rem; border-top: 4px solid var(--track); color: var(--muted); font-size: .93rem; }
+.steps .is-done { border-color: var(--income); color: var(--ink); }
+.steps [aria-current] { font-weight: 700; }
+
+.offer-price { flex: 0 1 190px; }
+.offer-price > * { display: block; }
+.offer-price strong { font-size: 1.3rem; line-height: 1.35; }
+
+.route-list.is-stops { display: grid; gap: .8rem; margin: 0; padding-left: 1.4rem; overflow-wrap: anywhere; }
+.nave-truck .panel-row-actions { flex: 0 1 auto; }
+.nave-truck .btn-outline { border-color: var(--gold-400); color: var(--gold-400); }
+
+.fill { display: grid; gap: .4rem; margin: 0 0 1rem; }
+.fill p { margin: 0; }
+.publish-notes { margin: 1rem 0 1.5rem; }
+.publish-notes p { margin: 0 0 .4rem; }
+.publish-label { margin: 0; font-weight: 700; }
+
+.panel textarea {
+  width: 100%;
+  padding: .6rem .8rem;
+  border: 1px solid var(--field-border);
+  border-radius: .6rem;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+@media (max-width: 600px) {
+  .steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .steps li { padding: .3rem .7rem; border-top: 0; border-left: 4px solid var(--track); }
+  .offer-price { flex-basis: 100%; }
+}

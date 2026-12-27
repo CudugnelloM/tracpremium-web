@@ -7,13 +7,69 @@
   --gold-400: #f0c55c;
   --gold-500: #d4a72c;
   --gold-600: #b08424;
-  --gold-700: #8a6a1d;
+  --gold-700: #866619;
   --ink: #1b1810;
   --muted: #6b6355;
   --surface: #ffffff;
   --background: #f7f5ef;
   --border: #e6e0d2;
   --focus: #f0c55c;
+
+  --field: #ffffff;
+  --field-border: #b9af99;
+  --soft: #fbf0d0;
+  --soft-ink: #5b4a22;
+  --chosen: #f3dc9a;
+  --track: #ebe7dc;
+  --badge-ink: #4d3a0c;
+  --alert: #fde7e3;
+  --alert-ink: #8f2318;
+  --bad: #96271f;
+  --bad-border: #c98d88;
+  --warn: #7a5605;
+  --good: #1e5b2c;
+  --good-soft: #e2efe3;
+  --income: #b08424;
+  --cost: #57503f;
+  --meter: #3a3326;
+  --stored: #ded6c4;
+  --notice: #fbf3de;
+  --notice-border: #ecd9a8;
+  --notice-ink: #5a4a1f;
+}
+
+/* Modo oscuro: lo elige js/tema.js, que solo cargan los paneles y Mi cuenta. */
+:root[data-tema="oscuro"] {
+  color-scheme: dark;
+  --gold-700: #f0c55c;
+  --ink: #f3eee2;
+  --muted: #b8af9d;
+  --surface: #1c1913;
+  --background: #110f0b;
+  --border: #3a342a;
+
+  --black-soft: #2a251c;
+  --field: #13110d;
+  --field-border: #7a7160;
+  --soft: #3b2f12;
+  --soft-ink: #e6d6ac;
+  --chosen: #6b5015;
+  --track: #3a342a;
+  --badge-ink: #f0dca5;
+  --alert: #4a1d17;
+  --alert-ink: #ffbdb3;
+  --bad: #ff9d91;
+  --bad-border: #a3574e;
+  --warn: #efc766;
+  --good: #92d6a2;
+  --good-soft: #1d3a24;
+  --income: #d4a72c;
+  --cost: #958b77;
+  --meter: #cdbf9c;
+  --stored: #4a4334;
+  --notice: #2e2612;
+  --notice-border: #5f4e20;
+  --notice-ink: #e6d6ac;
 }
 
 * { box-sizing: border-box; }
@@ -153,6 +209,8 @@ a:focus-visible {
   white-space: nowrap;
   transition: transform .15s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease;
 }
+
+.btn[hidden] { display: none; }
 
 .btn-primary {
   background: linear-gradient(135deg, var(--gold-400), var(--gold-500));
@@ -503,9 +561,9 @@ section.band > .home-shell { padding: 0; }
 .action-panel {
   margin: 1.5rem 0 2.5rem;
   padding: 1.25rem;
-  border: 1px solid #ecd9a8;
+  border: 1px solid var(--notice-border);
   border-radius: .9rem;
-  background: #fbf3de;
+  background: var(--notice);
 }
 
 .primary-button {
@@ -519,7 +577,7 @@ section.band > .home-shell { padding: 0; }
 }
 
 .primary-button:hover { box-shadow: 0 10px 24px rgba(212,167,44,.3); }
-.action-panel p { margin: .8rem 0 0; color: #5a4a1f; }
+.action-panel p { margin: .8rem 0 0; color: var(--notice-ink); }
 
 /* ---------- Auth pages ---------- */
 
@@ -626,10 +684,10 @@ section.band > .home-shell { padding: 0; }
 .form-banner {
   margin-bottom: 1.25rem;
   padding: .8rem 1rem;
-  border: 1px solid #ecd9a8;
+  border: 1px solid var(--notice-border);
   border-radius: .7rem;
-  background: #fbf3de;
-  color: #5a4a1f;
+  background: var(--notice);
+  color: var(--notice-ink);
   font-size: .86rem;
   display: none;
 }
@@ -701,7 +759,7 @@ section.band > .home-shell { padding: 0; }
 .form-error {
   margin: 0 0 1.1rem;
   font-size: .86rem;
-  color: #a3312a;
+  color: var(--bad);
   display: none;
 }
 
@@ -738,9 +796,9 @@ section.band > .home-shell { padding: 0; }
   align-items: flex-start;
   padding: .9rem 1rem;
   margin-bottom: 1.25rem;
-  border: 1px solid #ecd9a8;
+  border: 1px solid var(--notice-border);
   border-radius: .75rem;
-  background: #fbf3de;
+  background: var(--notice);
 }
 
 .notice-card svg { flex-shrink: 0; color: var(--gold-600); margin-top: .1rem; }
@@ -749,7 +807,7 @@ section.band > .home-shell { padding: 0; }
   margin: 0;
   font-size: .82rem;
   line-height: 1.5;
-  color: #5a4a1f;
+  color: var(--notice-ink);
 }
 
 .checkbox-row {

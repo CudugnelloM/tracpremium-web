@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex">
   <link rel="canonical" href="https://cudugnellom.github.io/tracpremium-web/pages/cuenta.html">
   <link rel="icon" href="../img/icon.png">
+  <script src="../js/tema.js"></script>
   <link rel="stylesheet" href="../css/style.css">
   <title>Mi cuenta | TracPremium</title>
 </head>
@@ -23,6 +24,7 @@
         <a href="../index.html#legal">Legal</a>
       </div>
       <div class="nav-auth">
+        <button class="btn btn-ghost" type="button" id="temaBtn">Modo oscuro</button>
         <button class="btn btn-ghost" type="button" id="logoutBtn">Cerrar sesión</button>
       </div>
       <button class="nav-burger" type="button" aria-label="Abrir menú" aria-expanded="false"><span></span></button>
@@ -43,6 +45,7 @@
           Todavía no verificaste tu correo.
           <a id="verifyLink">Verificar cuenta</a>
         </div>
+        <a class="btn btn-primary btn-block" id="panelLink" hidden>Abrir mi panel</a>
         <div class="notice-card">
           <p>La gestión de cargas, el chat y las notificaciones están en la app de TracPremium.</p>
         </div>
@@ -69,6 +72,8 @@
         document.getElementById("accountRole").textContent = session.rol;
         document.getElementById("accountRoleRow").hidden = false;
       }
+      document.getElementById("panelLink").href = TracPremiumSession.homeUrl();
+      document.getElementById("panelLink").hidden = TracPremiumSession.homeUrl() === "./cuenta.html";
       if (!session.emailVerificado) {
         document.getElementById("verifyLink").href =
           "./verificar.html?email=" + encodeURIComponent(session.email);
