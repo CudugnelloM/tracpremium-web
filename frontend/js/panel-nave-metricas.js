@@ -9,9 +9,9 @@ window.TracPremiumNaveMetricas = (panel) => {
   let mes = null;
 
   const sumar = (naves, cual) => naves.map((nave) => nave.por_mes.find((otro) => otro.mes === cual)).reduce((total, uno) => {
-    ["ingresos", "costos", "transferencia", "efectivo"].forEach((campo) => { total[campo] += uno[campo]; });
+    ["ingresos", "costos", "transferencia", "efectivo", "stripe"].forEach((campo) => { total[campo] += uno[campo]; });
     return total;
-  }, { mes: cual, ingresos: 0, costos: 0, transferencia: 0, efectivo: 0 });
+  }, { mes: cual, ingresos: 0, costos: 0, transferencia: 0, efectivo: 0, stripe: 0 });
   // Se resta lo que se ve en pantalla, ya redondeado, para que la cuenta cierre.
   const ganancia = ({ ingresos, costos }) => Math.round(ingresos) - Math.round(costos);
   const color = (valor) => (valor < 0 ? "is-bad" : "");
