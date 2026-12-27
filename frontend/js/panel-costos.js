@@ -42,7 +42,7 @@ window.TracPremiumCostos = (panel) => {
   const notas = (viaje, propuesta) => {
     if (!propuesta) return [];
     return [
-      propuesta.cobrado !== null && "Lo que cobrás es lo pactado en TracPremium" + (propuesta.gasto_cobro > 0 ? ", menos " + euros(propuesta.gasto_cobro) + " de Stripe" : "") + ". Si incluye IVA, corregilo.",
+      propuesta.cobrado !== null && "Lo que cobrás es lo pactado en TracPremium" + (propuesta.gasto_cobro > 0 ? ", menos " + euros(propuesta.gasto_cobro) + " de la comisión de TracPremium y de Stripe" : "") + ". Si incluye IVA, corregilo.",
       propuesta.recorrido_repetido && "Los kilómetros, con carga y en vacío, y los peajes son los de la última vez que hiciste este recorrido.",
       propuesta.consumo === null && viaje.vehiculo && "El consumo queda guardado en la ficha del " + viaje.vehiculo.nombre + " para los próximos viajes.",
     ].filter(Boolean);

@@ -1,8 +1,11 @@
 // Sección Naves del transportista: busca lugar por palés y fechas, reserva y sigue sus reservas.
-window.TracPremiumReservaNave = ({ el, button, api, unir, numero, euros, avisar, conBoton, hoyEnEspana, ventana, cerrarVentana, marcarVentana, recargar }) => {
+window.TracPremiumReservaNave = (base) => {
+  const { el, button, api, unir, numero, euros, avisar, conBoton, hoyEnEspana, ventana, cerrarVentana, marcarVentana, recargar } = base;
+  const pago = window.TracPremiumPago(base);
   const PATH = "/transportista/naves";
   const plano = TracPremiumPlano({ numero });
-  const FORMAS = { transferencia: "Transferencia", efectivo: "Efectivo" };
+  const FORMAS = { transferencia: "Transferencia", efectivo: "Efectivo", stripe: "Con tarjeta, por TracPremium" };
+  const COMO_PAGA = { transferencia: "por transferencia", efectivo: "en efectivo", stripe: "con tarjeta" };
   const ESTADOS = {
     pendiente: ["Falta que contesten", "is-on"],
     aceptada: ["Aceptada", "is-ok"],
@@ -42,13 +45,20 @@ window.TracPremiumReservaNave = ({ el, button, api, unir, numero, euros, avisar,
     const enviar = el("button", { type: "submit", class: "btn btn-primary is-last" }, "Pedir reserva");
     const mercancia = el("input", { id: "mercancia", name: "mercancia", maxlength: 150, required: true, autocomplete: "off", placeholder: "Azulejos" });
     const sinElegir = () => el("option", { value: "" }, "Lo elijo después");
-    const form = el("form", { novalidate: true, oninput: () => marcarVentana(true) },
+    const notaPago = el("p", { class: "muted" });
+    const explicarPago = (forma) => {
+      notaPago.textContent = forma === "stripe"
+        ? "Pagás con tarjeta cuando el dueño acepta. El dinero queda retenido hasta que retires la mercadería y lo confirmes. Si cancelás después de pagar, se te devuelve todo menos lo que cobró Stripe."
+        : "Le pagás directo al dueño de la nave.";
+    };
+    explicarPago(nave.formas_cobro[0]);
+    const form = el("form", { novalidate: true, oninput: () => { marcarVentana(true); explicarPago(form.elements.metodo_pago.value); } },
       el("div", { class: "dialog-grid" },
         el("div", { class: "form-field" }, el("label", { for: "mercancia" }, "Mercadería"), mercancia),
         lista("metodo_pago", "Forma de pago", nave.formas_cobro.map((forma) => el("option", { value: forma }, FORMAS[forma]))),
         lista("id_chofer", "Chofer (opcional)", [sinElegir(), ...choferes.map((chofer) => el("option", { value: chofer.id }, [chofer.nombre, chofer.apellido].filter(Boolean).join(" ")))]),
         lista("id_vehiculo", "Vehículo (opcional)", [sinElegir(), ...vehiculos.map((vehiculo) => el("option", { value: vehiculo.id }, vehiculo.matricula + ", " + vehiculo.tipo_vehiculo))])),
-      el("p", { class: "muted" }, "Le pagás directo al dueño de la nave. Mientras vas en camino, él ve por dónde viene el camión."),
+      notaPago, el("p", { class: "muted" }, "Mientras vas en camino, el dueño ve por dónde viene el camión."),
       error, el("div", { class: "dialog-actions" }, enviar));
     form.addEventListener("submit", (evento) => {
       evento.preventDefault();
@@ -153,6 +163,27 @@ window.TracPremiumReservaNave = ({ el, button, api, unir, numero, euros, avisar,
 
   // ---------- Mis reservas ----------
 
+  const pagable = (reserva) => reserva.pago && reserva.pago.situacion === "sin_pagar" && ["aceptada", "en_camino", "en_estadia", "finalizada"].includes(reserva.estado);
+  const caida = ({ estado }) => ["rechazada", "cancelada", "no_show"].includes(estado);
+
+  const textoPago = (reserva) => {
+    if (!reserva.pago) return null;
+    const { situacion, total } = reserva.pago;
+    if (pagable(reserva)) return ["Falta pagar " + euros(total) + ", con IVA.", "is-bad"];
+    if (situacion === "retenido") return [caida(reserva) ? "Falta devolverte el pago." : "Pagaste " + euros(total) + ". El dueño lo cobra cuando confirmes el retiro."];
+    return situacion === "devuelto" ? ["Pago devuelto, menos lo que cobró Stripe."] : null;
+  };
+
+  const pagar = (reserva) => pago.abrir({
+    titulo: "Pagar la reserva en " + reserva.nave.nombre,
+    detalle: metros(reserva.m2) + " " + fechas(reserva.desde, reserva.hasta) + ".",
+    boton: "Pagar " + euros(reserva.pago.total),
+    ruta: PATH + "/reservas/" + reserva.id + "/pago",
+    notas: ["Son " + euros(reserva.precio) + " más IVA. El dinero queda retenido hasta que retires la mercadería y lo confirmes.",
+      "Si cancelás antes de entrar, se te devuelve todo menos lo que cobró Stripe."],
+    yaFigura: async () => (await api("GET", PATH + "/reservas")).naves.some((otra) => otra.id === reserva.id && otra.pago.situacion === "retenido"),
+  });
+
   const filaReserva = (reserva) => {
     const [texto, clase] = ESTADOS[reserva.estado];
     const { nave } = reserva;
@@ -164,19 +195,34 @@ window.TracPremiumReservaNave = ({ el, button, api, unir, numero, euros, avisar,
         avisar(mensaje);
       }).catch((fallo) => avisar(fallo.message));
     };
+    const conPago = (enCurso, trabajo, pregunta) => (evento) => {
+      if (pregunta && !window.confirm(pregunta)) return;
+      conBoton(evento.currentTarget, enCurso, trabajo).catch((fallo) => avisar(fallo.message));
+    };
+    const enviarPago = (accion, mensaje) => async () => {
+      const respuesta = await api("POST", PATH + "/reservas/" + reserva.id + "/" + accion, {});
+      await recargar();
+      avisar(mensaje || respuesta.message);
+    };
+    const retenido = reserva.pago && reserva.pago.situacion === "retenido";
     const cancelable = VIVAS.includes(reserva.estado) && reserva.estado !== "en_estadia";
-    const cancelar = cancelable && button("Cancelar", cambiar("cancelar", "Cancelando…", "Reserva cancelada. Le avisamos a " + nave.nombre + ".", "¿Cancelar la reserva en " + nave.nombre + "?"));
+    const cancelar = cancelable && button("Cancelar", cambiar("cancelar", "Cancelando…", "Reserva cancelada. Le avisamos a " + nave.nombre + ".", "¿Cancelar la reserva en " + nave.nombre + "?" + (retenido ? " Se te devuelve el pago, menos lo que cobró Stripe." : "")));
     if (cancelar) cancelar.setAttribute("aria-label", "Cancelar reserva en " + nave.nombre);
     return el("div", { class: "panel-row" },
       el("div", { class: "panel-row-main" },
         el("strong", {}, nave.nombre),
         el("span", {}, unir(reserva.mercancia, reserva.mercancia || reserva.m2 !== null ? metros(reserva.m2) : "La nave entera", fechas(reserva.desde, reserva.hasta))),
-        el("span", { class: "signal muted" }, euros(reserva.precio) + " más IVA, " + (reserva.metodo_pago === "efectivo" ? "en efectivo" : "por transferencia") + (reserva.cobrada ? ", pagada" : "") + "."),
+        el("span", { class: "signal muted" }, euros(reserva.precio) + " más IVA, " + COMO_PAGA[reserva.metodo_pago] + (reserva.cobrada ? ", pagada" : "") + "."),
+        textoPago(reserva) && el("span", { class: "signal " + (textoPago(reserva)[1] || "") }, textoPago(reserva)[0]),
         el("span", { class: "signal muted" }, unir(nave.direccion, nave.ciudad, reserva.muelle && "muelle " + reserva.muelle, reserva.chofer, reserva.matricula)),
         reserva.motivo_rechazo && el("span", { class: "signal is-bad" }, "Motivo: " + reserva.motivo_rechazo)),
       el("span", { class: "badge " + clase }, texto),
       el("div", { class: "panel-row-actions" },
-        reserva.estado === "aceptada" && button("Salir hacia la nave", cambiar("iniciar_camino", "Avisando…", "Listo. " + nave.nombre + " ve por dónde viene el camión."), "btn-primary"),
+        pagable(reserva) && button("Pagar con tarjeta", conPago("Abriendo…", () => pagar(reserva)), "btn-primary"),
+        retenido && reserva.estado === "finalizada" && button("Confirmar que retiré todo", conPago("Confirmando…",
+          enviarPago("confirmar", "Confirmado. " + nave.nombre + " ya cobra."), "¿Retiraste todo de " + nave.nombre + "? Se le paga al dueño y no se puede deshacer."), "btn-primary"),
+        retenido && caida(reserva) && button("Pedir la devolución", conPago("Devolviendo…", enviarPago("devolver")), "btn-primary"),
+        reserva.estado === "aceptada" && !pagable(reserva) && button("Salir hacia la nave", cambiar("iniciar_camino", "Avisando…", "Listo. " + nave.nombre + " ve por dónde viene el camión."), "btn-primary"),
         ["aceptada", "en_camino"].includes(reserva.estado) && nave.lat && el("a", {
           class: "btn btn-outline", target: "_blank", rel: "noopener", href: "https://www.google.com/maps/search/?api=1&query=" + nave.lat + "," + nave.lng, "aria-label": "Cómo llegar a " + nave.nombre,
         }, "Cómo llegar"),
@@ -193,12 +239,14 @@ window.TracPremiumReservaNave = ({ el, button, api, unir, numero, euros, avisar,
         api("GET", PATH + "/reservas"),
         buscar().catch((fallo) => resultados.replaceChildren(el("p", {}, fallo.message))),
       ]);
+      // Una terminada sin pagar o sin confirmar todavía espera algo del transportista.
+      const pendiente = (reserva) => VIVAS.includes(reserva.estado) || pagable(reserva) || (reserva.pago && reserva.pago.situacion === "retenido");
       const grupo = (titulo, lista) => lista.length > 0
         && el("section", { class: "panel-card nave-card" }, el("h2", {}, titulo), el("div", {}, ...lista.map(filaReserva)));
       return el("div", { class: "home" },
-        grupo("Tus reservas", reservas.filter(({ estado }) => VIVAS.includes(estado))),
+        grupo("Tus reservas", reservas.filter(pendiente)),
         form, resultados,
-        grupo("Reservas anteriores", reservas.filter(({ estado }) => !VIVAS.includes(estado))));
+        grupo("Reservas anteriores", reservas.filter((reserva) => !pendiente(reserva))));
     },
   };
 };

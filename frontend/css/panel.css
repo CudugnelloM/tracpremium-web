@@ -163,6 +163,7 @@
 
 .dialog-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .dialog-actions .is-last { margin-left: auto; }
+.pay-box { min-height: 14rem; margin-bottom: 1rem; }
 .btn-danger { background: none; border-color: var(--bad-border); color: var(--bad); }
 
 .doc-row .form-field { margin: 0; }

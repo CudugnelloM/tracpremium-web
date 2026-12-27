@@ -117,7 +117,7 @@ window.TracPremiumNaveMetricas = (panel) => {
         boton.dataset.foco = "nave-" + id;
         return boton;
       });
-      const formas = [["transferencia", "Transferencia"], ["efectivo", "Efectivo"]];
+      const formas = [["transferencia", "Transferencia"], ["efectivo", "Efectivo"], ["stripe", "Con tarjeta, por TracPremium"]];
       const costos = naves.flatMap((nave) => nave.costos.filter((costo) => costo.desde <= mes && (!costo.hasta || costo.hasta >= mes)).map((costo) => filaCosto(nave, costo)));
 
       caja.replaceChildren(...[

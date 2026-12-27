@@ -7,6 +7,8 @@ window.TracPremiumCargaFicha = (panel) => {
   const PALES = { europeo: "europeos", americano: "americanos", display: "display" };
   const REQUISITOS = { frio: "frío", lona: "lona", plataforma: "plataforma", sanitario: "sanitario", residuos: "residuos", farmacia: "farmacia", animales: "animales" };
 
+  const pago = window.TracPremiumPago(panel);
+
   const estrellas = ({ puntaje, opiniones }) => (opiniones
     ? puntaje.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " de 5, " + cuantos(opiniones, "opinión", "opiniones") : "Sin opiniones todavía");
   const direccion = (lugar) => unir(lugar.ciudad, TracPremiumTextoLugar.detalle(lugar));
@@ -158,6 +160,21 @@ window.TracPremiumCargaFicha = (panel) => {
     });
   };
 
+  const pagar = (carga) => pago.abrir({
+    titulo: "Dejar el pago retenido",
+    detalle: "Carga " + carga.id + ", " + carga.transportista.nombre + ".",
+    boton: "Pagar " + euros(carga.precio + carga.comision),
+    ruta: PATH + "/cargas/" + carga.id + "/pago",
+    notas: [
+      "Son " + euros(carga.precio) + " del flete" + (carga.comision > 0 ? " y " + euros(carga.comision) + " de la comisión por urgente" : "") + ". El IVA lo pagás aparte, con la factura del transportista.",
+      "Si se cancela, se te devuelve todo menos lo que cobró Stripe.",
+    ],
+    yaFigura: async () => {
+      await panel.traer();
+      return panel.datos().cargas.some((otra) => otra.id === carga.id && otra.pago_estado === "retenido");
+    },
+  });
+
   const reportar = (carga) => preguntar("Reportar un problema", "Lo revisa TracPremium y le avisamos al transportista. Mientras tanto, la entrega no se confirma.", [
     el("div", { class: "form-field" }, el("label", { for: "q-motivo" }, "Qué pasó"),
       el("select", { id: "q-motivo", name: "motivo" }, ...["Falta mercancía", "Llegó dañada", "No llegó", "Llegó tarde", "Otro problema"].map((motivo) => el("option", {}, motivo)))),
@@ -213,7 +230,8 @@ window.TracPremiumCargaFicha = (panel) => {
         "El camión carga " + cuando + " a las " + carga.carga_en.slice(11, 16) + ". Sin ese documento no puede salir, y la multa puede ser para los dos.",
         botonMensajes(carga, "Pedírselo a " + carga.transportista.nombre, "Hola, falta emitir el " + doc + " de la carga " + carga.id + ". ¿Lo podés hacer antes de cargar?", "btn-primary")),
       panel.faltaRetener(carga) && aviso("Falta dejar el pago retenido",
-        "Se paga con tarjeta desde la app de TracPremium, en esta misma carga. El dinero se libera cuando confirmes la entrega, y sin ese paso no la vas a poder confirmar."),
+        "El dinero se libera cuando confirmes la entrega, y sin ese paso no la vas a poder confirmar.",
+        button("Pagar con tarjeta", (evento) => conBoton(evento.currentTarget, "Abriendo…", () => pagar(carga)).catch((fallo) => avisar(fallo.message)), "btn-primary")),
       carga.estado === "conflicto" && aviso("Hay un problema reportado", "TracPremium lo está revisando. Seguí hablando con " + carga.transportista.nombre + " por mensajes.", botonMensajes(carga, "Mensajes", "", "btn-primary")),
     ];
   };

@@ -40,8 +40,15 @@ window.TracPremiumNave = (base) => {
   const fechas = (reserva) => (reserva.desde === reserva.hasta_pactado ? "el " + dia(reserva.desde) : "del " + dia(reserva.desde) + " al " + dia(reserva.hasta_pactado));
   const mayuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
   const seDebe = (reserva) => !reserva.propia && !reserva.cobrada && COBRABLES.includes(reserva.estado);
-  const cobro = (reserva) => euros(reserva.precio) + " más IVA, " + (reserva.metodo_pago === "efectivo" ? "en efectivo" : "por transferencia")
-    + (COBRABLES.includes(reserva.estado) ? (reserva.cobrada ? ", cobrada" : ", sin cobrar") : "");
+  const cobro = (reserva) => euros(reserva.precio) + " más IVA, " + { efectivo: "en efectivo", transferencia: "por transferencia", stripe: "por TracPremium" }[reserva.metodo_pago]
+    + (COBRABLES.includes(reserva.estado) ? (reserva.cobrada ? ", cobrada" : reserva.pago && reserva.pago.situacion === "retenido" ? ", pago retenido" : ", sin cobrar") : "");
+
+  const textoPago = ({ situacion, comision, minimo, comun, recibe }, estado) => {
+    if (situacion === "liberado") return "Cobraste " + euros(recibe) + ", IVA incluido y ya sin la comisión de TracPremium ni el costo de Stripe.";
+    const queda = "Recibís al menos " + euros(minimo) + " con IVA, y unos " + euros(comun) + " si paga con una tarjeta europea común. Se descuentan " + euros(comision) + " de comisión de TracPremium (3 %) y lo que cobra Stripe.";
+    if (estado === "pendiente") return queda;
+    return (situacion === "retenido" ? "Ya pagó y el dinero está retenido: lo cobrás cuando confirme que retiró todo. " : "Todavía no pagó. Conviene esperar el pago antes de recibir la mercadería. ") + queda;
+  };
 
   const tipoDe = (reserva) => {
     if (reserva.propia) return "propio";
@@ -224,10 +231,11 @@ window.TracPremiumNave = (base) => {
       el("dl", { class: "facts" }, ...ficheros.map(([nombre, valor]) => el("div", {}, el("dt", {}, nombre), el("dd", {}, valor)))),
       reserva.telefono && el("p", {}, "Teléfono: ", el("a", { href: "tel:" + reserva.telefono }, reserva.telefono)),
       muelle && el("div", { class: "form-field nave-dock" }, el("label", { for: "muelle" }, "Muelle para descargar"), muelle),
-      seDebe(reserva) && el("div", { class: "nave-due" },
+      reserva.pago && !["devuelto"].includes(reserva.pago.situacion) && !["rechazada", "cancelada", "no_show"].includes(estado) && el("p", {}, textoPago(reserva.pago, estado)),
+      !reserva.pago && seDebe(reserva) && el("div", { class: "nave-due" },
         el("strong", {}, reserva.metodo_pago === "efectivo" ? "Falta cobrarla en efectivo." : "Falta que llegue la transferencia."),
         button("Marcar como cobrada", con("cobrar", "Guardando…", { mensaje: "Cobro anotado: " + persona + ", " + euros(reserva.precio) + " más IVA." }))),
-      reserva.cobrada && el("p", { class: "nave-paid" }, "Ya la cobraste. ", button("Marcar como sin cobrar", con("sin_cobrar", "Guardando…", { sigue: true }))),
+      !reserva.pago && reserva.cobrada && el("p", { class: "nave-paid" }, "Ya la cobraste. ", button("Marcar como sin cobrar", con("sin_cobrar", "Guardando…", { sigue: true }))),
       error,
       acciones.length > 0 && el("div", { class: "dialog-actions" }, ...acciones));
   };

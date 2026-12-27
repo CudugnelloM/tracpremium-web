@@ -6,7 +6,7 @@ window.TracPremiumNaveFicha = (panel) => {
   const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
   const MAX_FOTO = 5 * 1024 * 1024;
 
-  const cobros = (nave) => nave.formas_cobro.map((forma) => (forma === "efectivo" ? "en efectivo" : "por transferencia")).join(" o ");
+  const cobros = (nave) => nave.formas_cobro.map((forma) => ({ efectivo: "en efectivo", transferencia: "por transferencia", stripe: "por TracPremium" }[forma])).join(" o ");
 
   // ---------- Documentos ----------
 
@@ -227,9 +227,10 @@ window.TracPremiumNaveFicha = (panel) => {
           medida("precio", "Precio por m² y día (€)", 0.01, 1000, "0.01"), medida("minimo", "Mínimo por reserva (€)", 0, 100000, "0.01"),
           campo("abre", "Abre a las", { type: "time" }, "is-half"), campo("cierra", "Cierra a las", { type: "time" }, "is-half")),
         notaPrecio,
-        grupo("Cómo querés cobrar", "Los cobros los marcás vos. El efectivo solo se ofrece en reservas de menos de 1.000 € con IVA, que es el límite legal.",
+        grupo("Cómo querés cobrar", "La transferencia y el efectivo los cobrás y los marcás vos, sin comisión. Por TracPremium, el transportista paga con tarjeta y el dinero queda retenido hasta que retira todo: se descuentan el 3 % de comisión y lo que cobra Stripe. El efectivo solo se ofrece en reservas de menos de 1.000 € con IVA, que es el límite legal.",
           opcion("checkbox", "transferencia", "si", "Transferencia", inicial.formas_cobro.includes("transferencia") || !inicial.formas_cobro.length),
-          opcion("checkbox", "efectivo", "si", "Efectivo", inicial.formas_cobro.includes("efectivo"))),
+          opcion("checkbox", "efectivo", "si", "Efectivo", inicial.formas_cobro.includes("efectivo")),
+          opcion("checkbox", "stripe", "si", "Con tarjeta, por TracPremium", inicial.formas_cobro.includes("stripe"))),
         error,
         el("div", { class: "dialog-actions" }, baja, guardar)));
 
@@ -300,7 +301,7 @@ window.TracPremiumNaveFicha = (panel) => {
         ...Object.fromEntries(["nombre", "direccion", "ciudad", "precio", "minimo", "abre", "cierra", "sentido", ...DIBUJO].map((name) => [name, valor(name)])),
         ...ubicador.punto(),
         ...Object.fromEntries(ESPECIALES.map(([clave]) => [clave, form.elements[clave].checked])),
-        formas_cobro: ["transferencia", "efectivo"].filter((forma) => form.elements[forma].checked),
+        formas_cobro: ["transferencia", "efectivo", "stripe"].filter((forma) => form.elements[forma].checked),
       };
       const revisar = nave && nave.situacion === "aprobada" && (
         ["nombre", "direccion", "ciudad"].some((name) => cuerpo[name] !== nave[name]) || cuerpo.lat !== nave.lat || cuerpo.lng !== nave.lng
