@@ -227,6 +227,8 @@ window.TracPremiumViajes = (panel) => {
       el("div", { class: "trip-slots" }, ranura(viaje, "chofer"), ranura(viaje, "vehiculo"),
         (viaje.remolque_posible || viaje.remolque) && ranura(viaje, "remolque")),
       ejes(viaje) && el("p", { class: "trip-axles muted" }, ejes(viaje)),
+      viaje.cobro && el("p", { class: "muted" }, "Cobrás " + panel.euros(viaje.cobro.recibe) + ": "
+        + panel.euros(viaje.cobro.precio) + " menos " + panel.euros(viaje.cobro.gasto) + " del cobro con Stripe."),
       panel.costos.linea(viaje, recorrido(viaje)),
       el("p", { class: "trip-docs " + claseDocumentos }, textoDocumentos),
       acciones);

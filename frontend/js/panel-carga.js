@@ -16,7 +16,7 @@ window.TracPremiumCarga = (base) => {
     caducada: ["Vencida", ""],
   };
   const PAGOS = {
-    transferencia_stripe: ["Transferencia segura", "El dinero queda retenido hasta que confirmes la entrega."],
+    transferencia_stripe: ["Transferencia segura", "El dinero queda retenido hasta que confirmes la entrega. El costo del cobro lo paga el transportista."],
     cheque_30: ["Talón a 30 días", "Le entregás un talón que se cobra a los 30 días.", 30],
     cheque_60: ["Talón a 60 días", "Le entregás un talón que se cobra a los 60 días.", 60],
     cheque_90: ["Talón a 90 días", "", 90], // solo cargas viejas de la app
