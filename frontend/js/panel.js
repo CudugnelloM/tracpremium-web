@@ -183,6 +183,7 @@
   };
 
   const armarFlota = () => {
+    const mostrarPlan = TracPremiumPlan(utiles);
     const costos = TracPremiumCostos(utiles);
     // Viajes tiene su propia lista y formulario: ver panel-viajes.js.
     const viajes = TracPremiumViajes({
@@ -209,7 +210,9 @@
       bajada: (texto) => { if (clave === "inicio") utiles.encabezar({ bajada: texto }); }, // pudo cambiar de sección mientras cargaba
     });
     return {
-      ...DE_FLOTA, inicio, viajes, ubicacion,
+      ...DE_FLOTA,
+      vehiculos: { ...DE_FLOTA.vehiculos, alMostrar: () => mostrarPlan($("plan"), () => clave === "vehiculos") },
+      inicio, viajes, ubicacion,
       metricas: costos.seccion,
       naves: TracPremiumReservaNave(utiles),
       cooperativo: TracPremiumCooperativo(utiles),
@@ -360,6 +363,7 @@
     const filtros = seccion().filtros;
     filtro = filtros ? filtros.find((opcion) => opcion.clave && opcion.clave === subpagina) || filtros[0] : null;
     $("filters").hidden = true;
+    if ($("plan")) $("plan").hidden = true;
     $("title").textContent = seccion().titulo;
     $("subtitle").textContent = seccion().bajada || "";
     $("subtitle").hidden = !seccion().bajada;

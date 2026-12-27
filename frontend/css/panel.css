@@ -106,6 +106,8 @@
   border-radius: 1rem;
   background: var(--surface);
 }
+.panel-plan { margin-bottom: 1.25rem; }
+.panel-plan .panel-row-main span { display: block; }
 
 .panel-row,
 .doc-row {
