@@ -2,7 +2,7 @@
 window.TracPremiumCargaPublicar = (panel) => {
   const { el, button, api, numero, euros, conBoton, avisar, PATH, IVA, PAGOS, cuantos } = panel;
   const { clave, enMapa } = TracPremiumTextoLugar;
-  const COMISION_URGENTE = 0.03;
+  const COMISION = 0.03; // en lo que se paga por TracPremium, y otro tanto si es urgente
   const MAX_ENTREGAS = 15;
   // Palés que entran en el piso de un tráiler.
   const PALES = { europeo: ["Europeo (120 × 80)", 33], americano: ["Americano (120 × 100)", 26], display: ["Display (80 × 60)", 66] };
@@ -193,10 +193,10 @@ window.TracPremiumCargaPublicar = (panel) => {
       if (!opciones.includes(elegido)) elegido = opciones[0];
       control(metodo).replaceChildren(...opciones.map((codigo) => el("option", { value: codigo, selected: codigo === elegido }, PAGOS[codigo][0])));
       notaPago.textContent = PAGOS[elegido][1] + (efectivo ? "" : " En efectivo solo se puede si el total con IVA es menor a 1.000 €.");
-      const comision = urgente.checked ? base * COMISION_URGENTE : 0;
+      const comision = base * ((elegido === "transferencia_stripe" ? COMISION : 0) + (urgente.checked ? COMISION : 0));
       desglose.replaceChildren(...(base ? [panel.fichero([
         ["Flete", euros(base)], ["IVA (21 %)", euros(base * IVA)],
-        comision > 0 && ["Comisión por urgente (3 %)", euros(comision)],
+        comision > 0 && [panel.nombreComision(base, comision), euros(comision)],
         ["Total", euros(base * (1 + IVA) + comision)],
       ])] : []));
     };
@@ -265,7 +265,7 @@ window.TracPremiumCargaPublicar = (panel) => {
         temperatura, datosAdr, el("div", { class: "dialog-grid" }, notas)),
       bloque("Precio",
         el("div", { class: "dialog-grid" }, precio, metodo), notaPago,
-        el("div", { class: "checks" }, el("label", { class: "check", for: "p-urgente" }, urgente, "Es urgente. Se muestra primero y tiene una comisión del 3 %.")), desglose),
+        el("div", { class: "checks" }, el("label", { class: "check", for: "p-urgente" }, urgente, "Es urgente. Se muestra primero y suma un 3 % de comisión.")), desglose),
       error,
       el("div", { class: "dialog-actions" }, button("Volver", () => { window.location.hash = "cargas"; }), guardar));
 

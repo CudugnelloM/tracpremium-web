@@ -166,7 +166,7 @@ window.TracPremiumCargaFicha = (panel) => {
     boton: "Pagar " + euros(carga.precio + carga.comision),
     ruta: PATH + "/cargas/" + carga.id + "/pago",
     notas: [
-      "Son " + euros(carga.precio) + " del flete" + (carga.comision > 0 ? " y " + euros(carga.comision) + " de la comisión por urgente" : "") + ". El IVA lo pagás aparte, con la factura del transportista.",
+      "Son " + euros(carga.precio) + " del flete" + (carga.comision > 0 ? " y " + euros(carga.comision) + " de la comisión de TracPremium" : "") + ". El IVA lo pagás aparte, con la factura del transportista.",
       "Si se cancela, se te devuelve todo menos lo que cobró Stripe.",
     ],
     yaFigura: async () => {
@@ -314,7 +314,7 @@ window.TracPremiumCargaFicha = (panel) => {
     return tarjeta("Lo que pagás", fichero([
       ["Flete", euros(carga.precio)],
       ["IVA (21 %)", euros(carga.precio * IVA)],
-      carga.comision > 0 && ["Comisión por urgente (3 %)", euros(carga.comision)],
+      carga.comision > 0 && [panel.nombreComision(carga.precio, carga.comision), euros(carga.comision)],
       ["Total", euros(panel.total(carga))],
       ["Cómo", (panel.PAGOS[carga.metodo_pago] || [carga.metodo_pago])[0]],
     ]), el("p", {}, textoPago(carga)), error,

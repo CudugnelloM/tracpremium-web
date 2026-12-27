@@ -16,7 +16,7 @@ window.TracPremiumCarga = (base) => {
     caducada: ["Vencida", ""],
   };
   const PAGOS = {
-    transferencia_stripe: ["Transferencia segura", "El dinero queda retenido hasta que confirmes la entrega. La comisión de TracPremium y el costo de Stripe los paga el transportista. Si se cancela después de pagar, se te devuelve todo menos lo que cobró Stripe, que no reintegra."],
+    transferencia_stripe: ["Transferencia segura", "El dinero queda retenido hasta que confirmes la entrega. Pagás una comisión del 3 % a TracPremium; el costo de Stripe lo paga el transportista. Si se cancela después de pagar, se te devuelve todo menos lo que cobró Stripe, que no reintegra."],
     cheque_30: ["Talón a 30 días", "Le entregás un talón que se cobra a los 30 días.", 30],
     cheque_60: ["Talón a 60 días", "Le entregás un talón que se cobra a los 60 días.", 60],
     cheque_90: ["Talón a 90 días", "", 90], // solo cargas viejas de la app
@@ -42,6 +42,7 @@ window.TracPremiumCarga = (base) => {
   const fechas = (carga) => "Carga " + momento(carga.carga_en) + ". " + (carga.entregas.length > 1 ? "Última entrega " : "Entrega ") + momento(ultima(carga).entrega_en) + ".";
   const internacional = (carga) => carga.entregas.some((entrega) => entrega.pais && carga.origen.pais && entrega.pais !== carga.origen.pais);
   const documento = (carga) => (internacional(carga) ? "eCMR" : "DeCA");
+  const nombreComision = (precio, comision) => "Comisión de TracPremium (" + Math.round(comision / precio * 100) + " %)";
   const total = (carga) => carga.precio * (1 + IVA) + carga.comision;
 
   // El camión carga hoy o mañana y el transportista todavía no emitió el documento.
@@ -108,7 +109,7 @@ window.TracPremiumCarga = (base) => {
 
   const panel = {
     ...base, PATH, IVA, ESTADOS, PAGOS, traer, datos: () => datos, dia, momento, sumarDias, cuantos, enlace, ultima, ruta, tamano, internacional,
-    documento, total, faltaDocumento, seguro, faltaRetener, seDebe, vence, vacio, tarjeta, fichero, elegir, cajaError, lugares, paradas, trazar, comoFecha,
+    documento, nombreComision, total, faltaDocumento, seguro, faltaRetener, seDebe, vence, vacio, tarjeta, fichero, elegir, cajaError, lugares, paradas, trazar, comoFecha,
   };
   const ficha = window.TracPremiumCargaFicha(panel);
   const publicar = window.TracPremiumCargaPublicar(panel);
