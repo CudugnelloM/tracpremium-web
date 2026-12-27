@@ -221,7 +221,7 @@ window.TracPremiumAdminEmpresas = (admin) => {
     },
       el("div", { class: "form-field" }, el("label", { for: "preguntaConflicto" }, "Preguntarles algo"), texto),
       el("p", { class: "muted" }, "Lo leen los dos, igual que sus respuestas."),
-      error.nodo, enviar);
+      error.nodo, el("div", {}, enviar));
   };
 
   const detalleConflicto = async (id) => {
