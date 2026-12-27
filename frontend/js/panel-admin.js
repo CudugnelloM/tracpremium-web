@@ -41,7 +41,7 @@ window.TracPremiumAdmin = (utiles) => {
     }));
 
   // Una ventana con un solo texto obligatorio: motivos, pedidos y números de transferencia.
-  const pedirTexto = ({ titulo, bajada, etiqueta, corto, opciones, boton, peligro, enviar, hecho }) => {
+  const pedirTexto = ({ titulo, bajada, aviso, etiqueta, corto, opciones, boton, peligro, enviar, hecho }) => {
     const error = cajaError();
     const campo = corto
       ? el("input", { id: "adminTexto", maxlength: 100, autocomplete: "off" })
@@ -68,6 +68,7 @@ window.TracPremiumAdmin = (utiles) => {
         }).catch((fallo) => error.mostrar(fallo.message));
       },
     },
+      aviso && el("p", {}, aviso),
       elegido && el("div", { class: "form-field" }, el("label", { for: "adminOpcion" }, "Documento"), elegido),
       el("div", { class: "form-field" }, el("label", { for: "adminTexto" }, etiqueta), campo),
       error.nodo,
@@ -166,6 +167,7 @@ window.TracPremiumAdmin = (utiles) => {
     APROBAR_RETIRO: "Aprobó un retiro", RECHAZAR_RETIRO: "Rechazó un retiro", PAGAR_RETIRO: "Pagó un retiro",
     APROBAR_APORTE: "Publicó un aporte", RECHAZAR_APORTE: "Rechazó un aporte", CAMBIAR_ESTADO_REPORTE_COOP: "Revisó un aviso de TracCooperativo",
     REMOTE_CONFIG_UPDATE: "Cambió la configuración de la app", DOCUMENTO_FECHAS_ACTUALIZADAS: "Cambió las fechas de un documento",
+    RESOLVER_REPORTE_CONTENIDO: "Resolvió una denuncia", IGNORAR_REPORTE_CONTENIDO: "Descartó una denuncia",
     DOCUMENTO_ACCESO_DISPUTA_OTORGADO: "Abrió un documento de un conflicto",
   };
   const contarDecision = ({ accion, target_id: id, detalle, cuenta }) => {
@@ -179,6 +181,7 @@ window.TracPremiumAdmin = (utiles) => {
       const hecho = { liberacion: "Liberó el pago", reembolso: "Devolvió el pago", reparto: "Repartió el pago" }[detalle.decision] || "Resolvió el conflicto";
       return hecho + " de la carga " + detalle.cargaId;
     }
+    if (accion === "QUITAR_PUBLICACION") return "Quitó la publicación: " + detalle.titulo;
     if (accion === "confirmar_comision_urgente") return ACCIONES[accion] + " de la carga " + id;
     return ACCIONES[accion] || accion.toLowerCase().replaceAll("_", " ");
   };

@@ -159,8 +159,12 @@ window.TracPremiumAdminFinanzas = (admin) => {
   // Una tarjeta con botones que la sacan de la lista.
   const fichaResoluble = ({ tipo, titulo, notas, extra, acciones }) => {
     const error = cajaError();
-    const botones = acciones.map(({ texto, clase, confirmar, enviar, hecho }) => {
+    const botones = acciones.map(({ texto, clase, confirmar, abrir, enviar, hecho }) => {
       const boton = button(texto, () => {
+        if (abrir) {
+          abrir();
+          return;
+        }
         if (confirmar && !window.confirm(confirmar)) return;
         error.mostrar("");
         conBoton(boton, "Guardando…", async () => {
@@ -180,20 +184,43 @@ window.TracPremiumAdminFinanzas = (admin) => {
   };
   const enTarjetas = (lista, armar, nada) => (lista.length ? el("div", { class: "nave-cards" }, ...lista.map(armar)) : vacio(nada));
 
+  // Qué se puede hacer depende de cómo está hoy la publicación.
+  const SITUACION = {
+    publicada: "",
+    en_viaje: "Esta carga ya tiene transportista y no se puede quitar. Si hace falta, bloqueá la cuenta.",
+    quitada: "La publicación ya no se ve.",
+  };
   const denuncias = async () => {
-    const { reportes } = await api("GET", "/admin/content/reportes");
+    const { denuncias: lista } = await api("GET", "/admin/panel/denuncias");
     const resolver = (denuncia, accion) => () => api("POST", "/admin/content/resolver", { id: denuncia.id, accion });
-    const abiertas = reportes.filter((denuncia) => !denuncia.estado || denuncia.estado === "pendiente");
-    return el("div", { class: "home" },
-      abiertas.length > 0 && el("p", { class: "muted" }, "Cerrar una denuncia no quita la publicación. Si hace falta, bloqueá la cuenta desde Empresas."),
-      enTarjetas(abiertas, (denuncia) => fichaResoluble({
+    const quitar = (denuncia) => () => pedirTexto({
+      titulo: "Quitar la publicación", bajada: denuncia.publicacion.titulo, etiqueta: "Motivo, lo recibe quien la publicó", boton: "Quitar publicación", peligro: true,
+      aviso: [
+        denuncia.publicacion.tipo === "nave" ? "Deja de verse hasta que el dueño la corrija y la vuelvas a aprobar. Sus reservas siguen en pie." : "La carga se cancela y las ofertas pendientes se rechazan.",
+        denuncia.publicacion.comision_recibida && "Ya recibiste " + euros(denuncia.publicacion.comision_recibida) + " de comisión por esta carga: la devolución se hace a mano.",
+      ].filter(Boolean).join(" "),
+      enviar: (motivo) => api("POST", "/admin/panel/denuncias/" + denuncia.id + "/quitar", { motivo }),
+      hecho: async ({ titulo, denuncias: cerradas }) => {
+        await admin.recargar();
+        avisar(titulo + " ya no se ve." + (cerradas > 1 ? " Quedaron resueltas sus " + cerradas + " denuncias." : ""));
+        admin.actualizarCuentas();
+      },
+    });
+    return enTarjetas(lista, (denuncia) => {
+      const situacion = denuncia.publicacion && denuncia.publicacion.situacion;
+      return fichaResoluble({
         tipo: legible(denuncia.tipo_reporte), titulo: denuncia.titulo_contenido || legible(denuncia.tipo_contenido),
-        notas: [denuncia.motivo || "Sin detalle.", "Publicó " + (denuncia.autor_nombre || "una cuenta sin nombre") + ". Lo denunció " + (denuncia.reportado_por_nombre || "un usuario") + " el " + dia(denuncia.creado_en) + "."],
+        notas: [denuncia.motivo || "Sin detalle.",
+          "Publicó " + (denuncia.autor_nombre || "una cuenta sin nombre") + ". Lo denunció " + (denuncia.reportado_por_nombre || "un usuario") + " el " + dia(denuncia.creado_en) + ".",
+          situacion ? SITUACION[situacion] : "No encontramos la publicación."],
         acciones: [
-          { texto: "Marcar resuelta", clase: "btn-primary", enviar: resolver(denuncia, "resolver"), hecho: "Denuncia resuelta." },
+          situacion === "publicada" && { texto: "Quitar publicación", clase: "btn-danger", abrir: quitar(denuncia) },
+          situacion !== "publicada" && { texto: "Marcar resuelta", clase: "btn-primary", enviar: resolver(denuncia, "resolver"), hecho: "Denuncia resuelta." },
           { texto: "Descartar", enviar: resolver(denuncia, "ignorar"), hecho: "Denuncia descartada." },
-        ],
-      }), "No hay denuncias por revisar."));
+        ].filter(Boolean),
+        extra: denuncia.autor_id && enlace("Ver la empresa", "empresas/" + denuncia.autor_id),
+      });
+    }, "No hay denuncias por revisar.");
   };
 
   const bloqueadas = async () => {

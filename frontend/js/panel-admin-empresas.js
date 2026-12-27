@@ -199,12 +199,38 @@ window.TracPremiumAdminEmpresas = (admin) => {
     return tarjeta("Decisión", formulario);
   };
 
+  const escribirles = (conflicto) => {
+    const error = cajaError();
+    const texto = el("textarea", { id: "preguntaConflicto", rows: 2, maxlength: 2000 });
+    const enviar = el("button", { type: "submit", class: "btn btn-outline" }, "Enviar a los dos");
+    return el("form", {
+      class: "home", novalidate: true,
+      onsubmit: (event) => {
+        event.preventDefault();
+        if (!texto.value.trim()) {
+          error.mostrar("Escribí la pregunta.");
+          return texto.focus();
+        }
+        error.mostrar("");
+        return conBoton(enviar, "Enviando…", async () => {
+          await api("POST", "/admin/panel/conflictos/" + conflicto.id + "/mensajes", { texto: texto.value.trim() });
+          await admin.recargar();
+          avisar("Mensaje enviado a las dos partes.");
+        }).catch((fallo) => error.mostrar(fallo.message));
+      },
+    },
+      el("div", { class: "form-field" }, el("label", { for: "preguntaConflicto" }, "Preguntarles algo"), texto),
+      el("p", { class: "muted" }, "Lo leen los dos, igual que sus respuestas."),
+      error.nodo, enviar);
+  };
+
   const detalleConflicto = async (id) => {
     const { conflicto } = await api("GET", "/admin/panel/conflictos/" + id);
     const { carga, pago, archivos } = conflicto;
-    const abrio = conflicto[conflicto.abierto_por];
-    const otra = conflicto.abierto_por === "cargador" ? conflicto.transportista : conflicto.cargador;
-    const error = cajaError();
+    const laOtra = conflicto.abierto_por === "cargador" ? "transportista" : "cargador";
+    const otra = conflicto[laOtra];
+    const contesto = conflicto.mensajes.some(({ autor }) => autor === laOtra);
+    const [error, errorHilo] = [cajaError(), cajaError()];
     const asunto = "Conflicto de la carga " + carga.id + ", " + carga.origen + " a " + carga.destino;
     const abierto = ["abierta", "en_revision"].includes(conflicto.estado);
     const retenido = !pago.con_stripe
@@ -223,9 +249,10 @@ window.TracPremiumAdminEmpresas = (admin) => {
           ["Pagado el", pago.pagada_en && dia(pago.pagada_en)],
         ]),
         el("p", { class: pago.con_stripe && !pago.retenido ? "is-warn" : "" }, retenido)),
-      tarjeta("Lo que dijo " + (conflicto.abierto_por === "cargador" ? "el dueño de carga" : "el transportista"),
-        el("p", {}, conflicto.descripcion || "No escribió ningún detalle."),
-        el("p", { class: "muted" }, "Lo reportó " + (abrio.nombre || abrio.email) + " el " + momento(conflicto.creada_en) + ". La otra parte no tiene dónde responder: preguntale vos."),
+      tarjeta("Lo que dijo cada parte",
+        window.TracPremiumConflicto(admin).hilo(conflicto, "tracpremium", errorHilo.mostrar), errorHilo.nodo,
+        !contesto && abierto && el("p", { class: "is-warn" }, (otra.nombre || otra.email) + " todavía no contestó."),
+        abierto && escribirles(conflicto),
         el("div", { class: "panel-row-actions" },
           otra.email && el("a", { class: "btn btn-outline", href: "mailto:" + encodeURIComponent(otra.email) + "?subject=" + encodeURIComponent(asunto) }, "Escribirle a " + (otra.nombre || otra.email)),
           otra.telefono && el("a", { class: "btn btn-outline", href: "tel:" + otra.telefono.replace(/[^\d+]/g, "") }, "Llamar al " + otra.telefono))),

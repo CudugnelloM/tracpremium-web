@@ -8,6 +8,7 @@ window.TracPremiumCargaFicha = (panel) => {
   const REQUISITOS = { frio: "frío", lona: "lona", plataforma: "plataforma", sanitario: "sanitario", residuos: "residuos", farmacia: "farmacia", animales: "animales" };
 
   const pago = window.TracPremiumPago(panel);
+  const conflicto = window.TracPremiumConflicto(panel);
 
   const estrellas = ({ puntaje, opiniones }) => (opiniones
     ? puntaje.toLocaleString("es-ES", { maximumFractionDigits: 1 }) + " de 5, " + cuantos(opiniones, "opinión", "opiniones") : "Sin opiniones todavía");
@@ -245,7 +246,8 @@ window.TracPremiumCargaFicha = (panel) => {
       panel.faltaRetener(carga) && aviso("Falta dejar el pago retenido",
         "El dinero se libera cuando confirmes la entrega, y sin ese paso no la vas a poder confirmar.",
         button("Pagar con tarjeta", (evento) => conBoton(evento.currentTarget, "Abriendo…", () => pagar(carga)).catch((fallo) => avisar(fallo.message)), "btn-primary")),
-      carga.estado === "conflicto" && aviso("Hay un problema reportado", "TracPremium lo está revisando. Seguí hablando con " + carga.transportista.nombre + " por mensajes.", botonMensajes(carga, "Mensajes", "", "btn-primary")),
+      carga.estado === "conflicto" && aviso("Hay un problema reportado", "TracPremium lo está revisando. Contá tu versión y mirá qué dijo " + carga.transportista.nombre + ".",
+        botonMensajes(carga), conflicto.boton(carga.id, "Ver el problema y responder", "btn-primary")),
     ];
   };
 

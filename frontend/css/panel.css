@@ -504,3 +504,12 @@
   .route { grid-template-columns: minmax(0, 1fr); }
   .route-map { height: 280px; }
 }
+
+/* ---------- Mensajes y conflictos ---------- */
+
+.chat { display: grid; gap: .6rem; align-content: start; max-height: 44dvh; margin-bottom: 1rem; padding: .3rem; overflow-y: auto; }
+.chat-bubble { justify-self: start; max-width: 85%; padding: .6rem .9rem; border-radius: .8rem; background: var(--background); overflow-wrap: anywhere; white-space: pre-line; }
+.chat-bubble.is-mine { justify-self: end; background: var(--soft); }
+.chat-bubble.is-mine .muted { color: var(--soft-ink); }
+.chat-bubble > span { display: block; }
+.chat-bubble .btn { margin-top: .5rem; }

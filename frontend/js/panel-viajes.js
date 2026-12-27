@@ -3,6 +3,7 @@ window.TracPremiumViajes = (panel) => {
   const { el, button, api, unir, numero, paraBuscar, avisar, conBoton } = panel;
   const PATH = "/transportista/viajes";
   const LUGARES = "/transportista/lugares";
+  const conflicto = window.TracPremiumConflicto(panel);
 
   const RANURAS = { chofer: "Chofer", vehiculo: "Vehículo", remolque: "Remolque" };
   const DOCUMENTOS = { DECA: "DeCA", ECMR: "eCMR" };
@@ -211,6 +212,11 @@ window.TracPremiumViajes = (panel) => {
       const problema = button("Reportar un problema", () => reportar(viaje));
       problema.setAttribute("aria-label", "Reportar un problema, " + recorrido(viaje));
       acciones.append(problema);
+    }
+    if (viaje.conflicto === "abierto") {
+      const contestar = conflicto.boton(viaje.ref.replace("tp-", ""), "Ver el problema y responder", "btn-primary");
+      contestar.setAttribute("aria-label", "Ver el problema y responder, " + recorrido(viaje));
+      acciones.append(contestar);
     }
     return el("article", { class: "trip" },
       el("div", { class: "trip-head" },

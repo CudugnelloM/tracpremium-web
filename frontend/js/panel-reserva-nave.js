@@ -82,6 +82,39 @@ window.TracPremiumReservaNave = (base) => {
     mercancia.focus();
   };
 
+  // ---------- Denunciar ----------
+
+  const MOTIVOS = [["descripcion_falsa", "Los datos no son ciertos"], ["foto_inapropiada", "Tiene fotos inapropiadas"], ["fraude", "Parece un fraude"], ["contenido_ofensivo", "Es ofensiva"], ["otro", "Otro motivo"]];
+  const denunciar = (nave) => {
+    const [error, mostrarError] = conError();
+    const motivo = el("select", { id: "q-motivo" }, ...MOTIVOS.map(([valor, nombre]) => el("option", { value: valor }, nombre)));
+    const detalle = el("textarea", { id: "q-detalle", rows: 4, maxlength: 1000 });
+    const enviar = el("button", { type: "submit", class: "btn btn-primary is-last" }, "Enviar denuncia");
+    ventana("Denunciar " + nave.nombre, "La revisa TracPremium. El dueño no sabe quién la denunció.", el("form", {
+      novalidate: true,
+      oninput: () => { marcarVentana(Boolean(detalle.value.trim())); mostrarError(""); },
+      onsubmit: (evento) => {
+        evento.preventDefault();
+        if (enviar.disabled) return;
+        if (!detalle.value.trim()) {
+          mostrarError("Contanos qué viste.");
+          detalle.focus();
+          return;
+        }
+        conBoton(enviar, "Enviando…", async () => {
+          await api("POST", "/denuncias", { tipo: "nave", id: nave.id, motivo: motivo.value, detalle: detalle.value.trim() });
+          marcarVentana(false);
+          cerrarVentana();
+          avisar("Denuncia enviada. TracPremium la va a revisar.");
+        }).catch((fallo) => mostrarError(fallo.message));
+      },
+    },
+      el("div", { class: "form-field" }, el("label", { for: "q-motivo" }, "Motivo"), motivo),
+      el("div", { class: "form-field" }, el("label", { for: "q-detalle" }, "Contanos qué viste"), detalle),
+      error, el("div", { class: "dialog-actions" }, enviar)));
+    motivo.focus();
+  };
+
   // ---------- Resultados ----------
 
   const tarjeta = (oferta, pedido, consulta) => {
@@ -94,6 +127,8 @@ window.TracPremiumReservaNave = (base) => {
       conBoton(pedir, "Abriendo…", () => abrirPedido(nave, pedido, consulta)).catch((fallo) => mostrarError(fallo.message));
     }, "btn-primary");
     if (pedir) pedir.setAttribute("aria-label", "Pedir reserva en " + nave.nombre);
+    const denuncia = button("Denunciar", () => denunciar(nave));
+    denuncia.setAttribute("aria-label", "Denunciar " + nave.nombre);
     const [error, mostrarError] = conError();
     return el("section", { class: "panel-card nave-card" },
       el("div", {}, el("h2", {}, nave.nombre), el("p", { class: "muted" }, unir(nave.direccion, nave.ciudad)),
@@ -107,7 +142,7 @@ window.TracPremiumReservaNave = (base) => {
           el("span", { class: "signal muted" }, nave.es_minimo ? "Es el mínimo por reserva, más IVA"
             : "Unos " + euros(nave.precio_total / consulta.pales / pedido.dias) + " por palé y día, más IVA")),
         pedir),
-      error);
+      error, el("div", {}, denuncia));
   };
 
   const buscador = () => {
