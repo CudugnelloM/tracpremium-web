@@ -41,11 +41,11 @@ window.TracPremiumAdmin = (utiles) => {
     }));
 
   // Una ventana con un solo texto obligatorio: motivos, pedidos y números de transferencia.
-  const pedirTexto = ({ titulo, bajada, aviso, etiqueta, corto, opciones, boton, peligro, enviar, hecho }) => {
+  const pedirTexto = ({ titulo, bajada, aviso, etiqueta, corto, largo = 500, opciones, boton, peligro, enviar, hecho }) => {
     const error = cajaError();
     const campo = corto
       ? el("input", { id: "adminTexto", maxlength: 100, autocomplete: "off" })
-      : el("textarea", { id: "adminTexto", rows: 4, maxlength: 500 });
+      : el("textarea", { id: "adminTexto", rows: 4, maxlength: largo });
     const elegido = opciones && el("select", { id: "adminOpcion" }, ...opciones.map(([clave, nombre]) => el("option", { value: clave }, nombre)));
     const mandar = el("button", { type: "submit", class: "btn is-last " + (peligro ? "btn-danger" : "btn-primary") }, boton);
     const formulario = el("form", {
@@ -77,6 +77,18 @@ window.TracPremiumAdmin = (utiles) => {
     (elegido || campo).focus();
   };
 
+  // Un documento ya aprobado, por si se aprobó por error.
+  const reabrir = ({ id, nave, nombre, de, aviso, hecho }) => pedirTexto({
+    titulo: "Volver a revisar", bajada: de + ", " + nombre, aviso, etiqueta: "Motivo, queda en el registro", boton: "Volver a revisar",
+    enviar: (motivo) => api("POST", "/admin/panel/documentos" + (nave ? "-nave" : "") + "/" + id + "/reabrir", { motivo }),
+    hecho,
+  });
+  const pedirCorreccion = ({ id, nombre, aviso, hecho }) => pedirTexto({
+    titulo: "Pedir corrección", bajada: nombre, aviso, largo: 250, etiqueta: "Qué hay que corregir, lo recibe el dueño", boton: "Pedir corrección",
+    enviar: (motivo) => api("POST", "/admin/panel/naves/" + id + "/correccion", { motivo }),
+    hecho,
+  });
+
   // ---------- Lo pendiente ----------
 
   // Un caso se puede atender si hay algo cargado sin revisar o si ya no falta nada para aprobarlo.
@@ -100,7 +112,8 @@ window.TracPremiumAdmin = (utiles) => {
       const sinRevisar = documentos.filter((doc) => doc.present && doc.estado === "pendiente_revision").length;
       const faltan = obligatorios.filter((doc) => !doc.present || ["rechazado", "vencido", "faltante"].includes(doc.estado)).length;
       const nada = !documentos.some((doc) => doc.present);
-      return { ...caso, tipo, clave: tipo + "-" + caso.id, que: NOMBRES[tipo] || "Cuenta", documentos, sinRevisar, faltan, atender: !nada && (sinRevisar > 0 || faltan === 0) };
+      const corregir = tipo === "nave_registrada" && caso.comentario_validacion; // ya se le pidió: le toca al dueño
+      return { ...caso, tipo, clave: tipo + "-" + caso.id, que: NOMBRES[tipo] || "Cuenta", documentos, sinRevisar, faltan, corregir, atender: !nada && !corregir && (sinRevisar > 0 || faltan === 0) };
     })).sort((a, b) => (a.creado_en || "9").localeCompare(b.creado_en || "9"));
   };
 
@@ -174,13 +187,17 @@ window.TracPremiumAdmin = (utiles) => {
     const que = detalle.tipo === "nave_registrada" ? "la nave" : /veh[ií]culo/i.test(detalle.texto || "") ? "el vehículo" : "la cuenta";
     if (accion === "APROBAR") return "Aprobó " + que;
     if (accion === "RECHAZAR") return "Rechazó " + que;
-    if (accion === "DOCUMENTO_REVISADO") {
-      return { APROBADO: "Aprobó un documento", RECHAZADO: "Rechazó un documento" }[String(detalle.nextState).toUpperCase()] || "Revisó un documento";
+    if (accion === "DOCUMENTO_REVISADO" || accion === "DOCUMENTO_NAVE_REVISADO") {
+      const hecho = {
+        APROBADO: "Aprobó un documento", RECHAZADO: "Rechazó un documento", REQUIERE_ACTUALIZACION: "Pidió corregir un documento", EN_REVISION: "Volvió a revisar un documento",
+      }[String(detalle.nextState).toUpperCase()] || "Revisó un documento";
+      return hecho + (accion === "DOCUMENTO_NAVE_REVISADO" ? " de una nave" : "");
     }
     if (accion === "RESOLVER_CONFLICTO") {
       const hecho = { liberacion: "Liberó el pago", reembolso: "Devolvió el pago", reparto: "Repartió el pago" }[detalle.decision] || "Resolvió el conflicto";
       return hecho + " de la carga " + detalle.cargaId;
     }
+    if (accion === "PEDIR_CORRECCION_NAVE") return "Pidió corregir la nave " + detalle.nombre;
     if (accion === "QUITAR_PUBLICACION") return "Quitó la publicación: " + detalle.titulo;
     if (accion === "confirmar_comision_urgente") return ACCIONES[accion] + " de la carga " + id;
     return ACCIONES[accion] || accion.toLowerCase().replaceAll("_", " ");
@@ -255,7 +272,7 @@ window.TracPremiumAdmin = (utiles) => {
   };
 
   const comun = {
-    ...utiles, cuantos, ROL, dia, momento, espera, tarjeta, vacio, enlace, datos, cajaError, elegir, pedirTexto,
+    ...utiles, cuantos, ROL, dia, momento, espera, tarjeta, vacio, enlace, datos, cajaError, elegir, pedirTexto, reabrir, pedirCorreccion,
     traerCasos, traerResumen, actualizarCuentas, tarjetaDepositos, listaDecisiones, ESTADO_RETIRO,
   };
   // Los números de las pestañas se ven aunque se entre directo a otra sección.

@@ -16,7 +16,9 @@ window.TracPremiumNaveFicha = (panel) => {
   const estadoDocumento = (doc) => {
     if (!doc.estado) return doc.obligatorio ? ["is-bad", "Falta"] : ["muted", "Opcional, sin cargar"];
     if (vencido(doc)) return ["is-bad", "Vencido" + (doc.vence_en ? " el " + panel.fecha(doc.vence_en) : "")];
-    if (["RECHAZADO", "REQUIERE_ACTUALIZACION"].includes(doc.estado)) return ["is-bad", "Rechazado" + (doc.motivo ? ": " + doc.motivo : "")];
+    if (["RECHAZADO", "REQUIERE_ACTUALIZACION"].includes(doc.estado)) {
+      return ["is-bad", (doc.estado === "RECHAZADO" ? "Rechazado" : "Hay que corregirlo") + (doc.motivo ? ": " + doc.motivo : "")];
+    }
     if (doc.estado === "APROBADO") return venceEn(doc) <= DIAS_AVISO ? ["is-warn", "Vence pronto"] : ["is-good", "Aprobado"];
     return ["is-warn", "En revisión"];
   };
@@ -30,6 +32,7 @@ window.TracPremiumNaveFicha = (panel) => {
   const situacion = (nave) => {
     const pendientes = faltan(nave);
     if (nave.situacion === "rechazada") return ["is-bad", "Rechazada" + (nave.motivo_rechazo ? ": " + nave.motivo_rechazo : "")];
+    if (nave.situacion === "a_corregir") return ["is-bad", "Hay que corregirla: " + nave.motivo_rechazo];
     if (nave.situacion === "pausada") return ["is-warn", "Pausada"];
     if (pendientes.length) return ["is-bad", pendientes.length === 1 ? "Falta 1 documento" : "Faltan " + pendientes.length + " documentos"];
     if (nave.situacion === "borrador") return ["is-warn", "Falta enviarla a revisión"];
@@ -132,7 +135,7 @@ window.TracPremiumNaveFicha = (panel) => {
     if (enviar) enviar.disabled = pendientes.length > 0 || !aprobados;
 
     panel.ventana("Documentos de " + nave.nombre, "TracPremium los revisa a medida que los subís. Hasta que estén aprobados, la nave no recibe reservas.", error,
-      nave.situacion === "rechazada" && el("p", { class: "is-bad" }, "TracPremium la rechazó" + (nave.motivo_rechazo ? ": " + nave.motivo_rechazo : "") + ". Corregí lo que falte y guardá la ficha desde Editar para que la vuelva a revisar."),
+      ["rechazada", "a_corregir"].includes(nave.situacion) && el("p", { class: "is-bad" }, (nave.situacion === "rechazada" ? "TracPremium la rechazó" : "TracPremium te pidió corregirla") + (nave.motivo_rechazo ? ": " + nave.motivo_rechazo : "") + ". Corregí lo que falte y guardá la ficha desde Editar para que la vuelva a revisar."),
       filaImagenes({
         nombre: "Fotos de la nave", campo: "foto_naves", cantidad: FOTOS, hay: nave.fotos.length > 0,
         estado: nave.fotos.length >= FOTOS ? ["muted", nave.fotos.length + " fotos cargadas"] : ["is-bad", "Faltan " + FOTOS + " fotos: interior, exterior y muelles"],

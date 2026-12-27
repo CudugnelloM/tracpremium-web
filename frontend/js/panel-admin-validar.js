@@ -7,6 +7,7 @@ window.TracPremiumAdminValidar = (admin) => {
     vencido: ["is-bad", "Vencido"], faltante: ["is-bad", "No lo cargó"], no_aplica: ["muted", "No hace falta"],
   };
   const COSA = { nave_registrada: "la nave", chofer_flota: "al chofer", vehiculo: "el vehículo" };
+  const deNave = (doc) => doc.tabla_origen === "documentos_nave";
   const cosa = (caso) => COSA[caso.tipo] || "la cuenta";
   // Lo que traba la aprobación y no se arregla revisando documentos.
   const TRABAS = {
@@ -91,7 +92,7 @@ window.TracPremiumAdminValidar = (admin) => {
 
     const revisar = (doc) => {
       const error = cajaError();
-      const ruta = (doc.tabla_origen === "documentos_nave" ? "/admin/naves/" + caso.id : "/admin") + "/documentos/" + doc.id;
+      const ruta = (deNave(doc) ? "/admin/naves/" + caso.id : "/admin") + "/documentos/" + doc.id;
       const anotar = (estado, comentario) => {
         doc.estado = estado;
         doc.comentario_rechazo = comentario;
@@ -101,11 +102,11 @@ window.TracPremiumAdminValidar = (admin) => {
         caja.querySelector("[data-documento]").focus();
         admin.actualizarCuentas();
       };
-      const pedir = (opciones, accion, hecho) => () => pedirTexto({
+      const pedir = (opciones, enviar, hecho) => () => pedirTexto({
         ...opciones,
         bajada: caso.nombre + ", " + doc.label,
         etiqueta: "Motivo, lo recibe la empresa",
-        enviar: (motivo) => api("PATCH", ruta + "/" + accion, { motivo }).then(() => motivo),
+        enviar: (motivo) => enviar(motivo).then(() => motivo),
         hecho: (motivo) => { anotar("rechazado", motivo); avisar(doc.label + ": " + hecho); },
       });
       const aprobar = button("Aprobar documento", () => {
@@ -115,12 +116,24 @@ window.TracPremiumAdminValidar = (admin) => {
           anotar("aprobado", null);
         }).catch((fallo) => error.mostrar(fallo.message));
       }, "btn-primary");
-      // En las naves el servidor no distingue la corrección del rechazo: la empresa sube otro en los dos casos.
-      const corregir = doc.tabla_origen !== "documentos_nave"
-        && button("Pedir corrección", pedir({ titulo: "Pedir corrección", boton: "Pedir corrección" }, "solicitar-correccion", "corrección pedida."));
-      const rechazar = button("Rechazar", pedir({ titulo: "Rechazar documento", boton: "Rechazar documento", peligro: true }, "rechazar", "documento rechazado."), "btn-danger");
+      const corregir = button("Pedir corrección", pedir({ titulo: "Pedir corrección", boton: "Pedir corrección" }, (motivo) => (deNave(doc)
+        ? api("POST", "/admin/panel/documentos-nave/" + doc.id + "/correccion", { motivo })
+        : api("PATCH", ruta + "/solicitar-correccion", { motivo })), "corrección pedida."));
+      const rechazar = button("Rechazar", pedir({ titulo: "Rechazar documento", boton: "Rechazar documento", peligro: true }, (motivo) => api("PATCH", ruta + "/rechazar", { motivo }), "documento rechazado."), "btn-danger");
       return el("div", { class: "home" }, error.nodo, el("div", { class: "panel-row-actions" }, aprobar, corregir, rechazar));
     };
+
+    // El caso sigue abierto: alcanza con devolver el documento a la lista de este caso.
+    const reabrir = (doc) => button("Volver a revisar", () => admin.reabrir({
+      id: doc.id, nave: deNave(doc), nombre: doc.label, de: caso.nombre,
+      hecho: () => {
+        doc.estado = "pendiente_revision";
+        pintar();
+        caja.querySelector("[data-documento]").focus();
+        avisar(doc.label + ": otra vez en revisión.");
+        admin.actualizarCuentas();
+      },
+    }));
 
     const panelDocumento = (doc) => {
       const [clase, estado] = ESTADOS[doc.estado] || ["muted", doc.estado];
@@ -134,10 +147,11 @@ window.TracPremiumAdminValidar = (admin) => {
           ["Vence", doc.fecha_vencimiento && dia(doc.fecha_vencimiento)],
           ["Motivo del rechazo", doc.comentario_rechazo],
         ]),
-        conArchivo ? visor(doc) : el("p", {}, doc.required ? "La empresa todavía no cargó este documento." : "No lo cargó. Es opcional."),
+        conArchivo && doc.id && doc.estado === "aprobado" && !deNave(doc) ? el("p", { class: "muted" }, "Al aprobarlo se cierra, para cuidar los datos de la persona. Si lo aprobaste por error, volvé a revisarlo.")
+          : conArchivo ? visor(doc) : el("p", {}, doc.required ? "La empresa todavía no cargó este documento." : "No lo cargó. Es opcional."),
         conArchivo && !doc.id && el("p", { class: "muted" }, "Este archivo no se aprueba por separado: vale con aprobar " + cosa(caso) + "."),
         doc.id && doc.present && doc.estado === "pendiente_revision" && revisar(doc),
-        doc.id && doc.estado === "aprobado" && el("p", { class: "muted" }, "Un documento aprobado ya no se puede volver a revisar."));
+        doc.id && doc.present && doc.estado === "aprobado" && el("div", { class: "panel-row-actions" }, reabrir(doc)));
     };
 
     const decision = () => {
@@ -159,12 +173,16 @@ window.TracPremiumAdminValidar = (admin) => {
         enviar: (motivo) => api("POST", "/admin/rechazar", { id: caso.id, tipo: caso.tipo, motivo }),
         hecho: () => terminar(caso.nombre + ": rechazaste " + cosa(caso) + "."),
       }), "btn-danger");
+      const corregir = caso.tipo === "nave_registrada" && button("Pedir corrección", () => admin.pedirCorreccion({
+        id: caso.id, nombre: caso.nombre, hecho: () => terminar("Le pedimos al dueño que corrija " + caso.nombre + "."),
+      }));
       return tarjeta("Decisión",
+        caso.corregir && el("p", { class: "is-warn" }, "Le pediste una corrección: " + caso.corregir + ". Vuelve a la lista cuando el dueño guarde la ficha."),
         el("p", {}, pendientes ? "Falta aprobar " + cuantos(pendientes, "documento obligatorio", "documentos obligatorios") + "."
           : sinArchivos ? "No hay documentos cargados." : "No quedan documentos obligatorios por aprobar."),
         ...trabas.map((texto) => el("p", { class: "is-warn" }, texto)),
         error.nodo,
-        el("div", { class: "panel-row-actions" }, aprobar, rechazar));
+        el("div", { class: "panel-row-actions" }, aprobar, corregir, rechazar));
     };
 
     const pintar = () => {

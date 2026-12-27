@@ -12,6 +12,60 @@ window.TracPremiumAdminEmpresas = (admin) => {
     generador: [["NIF_EMPRESA", "NIF de la empresa"], ["DOMICILIO_FISCAL", "Domicilio fiscal"]],
     dueno_nave: [],
   };
+  // Los documentos aprobados se reabren desde acá: la empresa ya no está en Validaciones.
+  const ESTADO_DOC = {
+    APROBADO: ["is-good", "Aprobado"], RECHAZADO: ["is-bad", "Rechazado"], REQUIERE_ACTUALIZACION: ["is-bad", "Se pidió corregirlo"],
+    VENCIDO: ["is-bad", "Vencido"], NO_APLICA: ["muted", "No hace falta"],
+  };
+  const SITUACION_NAVE = {
+    aprobada: ["is-good", "Aprobada"], en_revision: ["is-warn", "En revisión"], a_corregir: ["is-warn", "Se pidió corregirla"],
+    rechazada: ["is-bad", "Rechazada"], pausada: ["is-warn", "Pausada"],
+  };
+  const tarjetaDocumentos = (empresa) => {
+    const enCurso = (empresa.actividad.find(({ nombre }) => nombre === "Cargas asignadas") || {}).cantidad || 0;
+    const avisoCuenta = empresa.situacion === "aprobada" && "La cuenta vuelve a Validaciones y no puede operar hasta que la apruebes otra vez."
+      + (enCurso ? " Tiene " + cuantos(enCurso, "carga asignada", "cargas asignadas") + " y mientras tanto no va a poder marcar la carga ni la entrega." : "")
+      + (empresa.naves.length ? " Sus naves también vuelven a revisión." : "");
+    const avisoNave = (nave) => nave.situacion === "aprobada" && "La nave vuelve a Validaciones y no recibe reservas nuevas hasta que la apruebes otra vez. Las que ya tiene siguen.";
+    const fila = (doc, nave) => {
+      const [clase, texto] = ESTADO_DOC[doc.estado] || ["is-warn", "En revisión"];
+      const reabrir = doc.estado === "APROBADO" && ["aprobada", "en_revision"].includes(empresa.situacion) && button("Volver a revisar", () => admin.reabrir({
+        id: doc.id, nave: Boolean(nave), nombre: doc.nombre, de: nave ? nave.nombre : empresa.nombre, aviso: nave ? avisoNave(nave) : avisoCuenta,
+        hecho: () => irAValidar(nave ? "nave_registrada-" + nave.id : CASO[empresa.rol] + "-" + empresa.id, doc.nombre + ": otra vez en revisión."),
+      }));
+      if (reabrir) reabrir.setAttribute("aria-label", "Volver a revisar: " + doc.nombre);
+      return el("div", { class: "panel-row" },
+        el("div", { class: "panel-row-main" },
+          el("strong", {}, doc.nombre),
+          el("span", { class: "signal " + clase }, texto + (doc.motivo && clase === "is-bad" ? ": " + doc.motivo : "")),
+          el("span", { class: "signal muted" }, [!doc.obligatorio && "Opcional", doc.vence_en && "Vence el " + fecha(doc.vence_en)].filter(Boolean).join(". "))),
+        el("div", { class: "panel-row-actions" }, reabrir));
+    };
+    return [
+      tarjeta("Documentos de la cuenta", empresa.documentos.length ? el("div", {}, ...empresa.documentos.map((doc) => fila(doc))) : el("p", { class: "muted" }, "No cargó ninguno.")),
+      ...empresa.naves.map((nave) => {
+        const [clase, texto] = SITUACION_NAVE[nave.situacion];
+        const corregir = nave.situacion !== "rechazada" && button("Pedir corrección", () => admin.pedirCorreccion({
+          id: nave.id, nombre: nave.nombre, aviso: nave.situacion === "aprobada" && "La nave deja de recibir reservas nuevas hasta que la corrija y la apruebes otra vez. Las que ya tiene siguen.",
+          hecho: async () => { await admin.recargar(); avisar("Le pedimos al dueño que corrija " + nave.nombre + "."); admin.actualizarCuentas(); },
+        }));
+        if (corregir) corregir.setAttribute("aria-label", "Pedir corrección de " + nave.nombre);
+        return el("section", { class: "panel-card nave-card" },
+          el("div", { class: "nave-card-head" }, el("h2", {}, nave.nombre), el("span", { class: clase }, texto)),
+          nave.motivo && nave.situacion !== "aprobada" && el("p", {}, nave.motivo),
+          nave.documentos.length ? el("div", {}, ...nave.documentos.map((doc) => fila(doc, nave))) : el("p", { class: "muted" }, "No cargó ningún documento."),
+          corregir && el("div", { class: "panel-row-actions" }, corregir));
+      }),
+    ];
+  };
+  const CASO = { transportista: "transportista", generador: "generador", dueno_nave: "nave" };
+  const irAValidar = async (clave, texto) => {
+    const cambio = new Promise((listo) => window.addEventListener("hashchange", listo, { once: true }));
+    window.location.hash = "validaciones/" + clave;
+    await cambio;
+    avisar(texto);
+    admin.actualizarCuentas();
+  };
   const DE_TODOS = [["DNI_FRENTE", "Documento de identidad"], ["SELFIE", "Foto de la persona"]];
 
   const fichaEmpresa = async (id) => {
@@ -52,6 +106,7 @@ window.TracPremiumAdminEmpresas = (admin) => {
         el("div", { class: "panel-row-actions" },
           empresa.situacion !== "bloqueada" && pedir,
           empresa.situacion === "bloqueada" ? desbloquear : bloquear)),
+      ...tarjetaDocumentos(empresa),
       el("div", { class: "nave-pair" },
         tarjeta("Actividad", datos(empresa.actividad.map(({ nombre, cantidad }) => [nombre, numero(cantidad)]))),
         tarjeta("Decisiones sobre esta cuenta", empresa.decisiones.length ? admin.listaDecisiones(empresa.decisiones, true) : el("p", { class: "muted" }, "Todavía no hay ninguna."))));
