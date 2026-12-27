@@ -51,6 +51,9 @@ window.TracPremiumCarga = (base) => {
   // El camión carga hoy o mañana y el transportista todavía no emitió el documento.
   const faltaDocumento = (carga) => carga.estado === "asignada" && !carga.documentos.length && carga.carga_en
     && carga.carga_en.slice(0, 10) <= sumarDias(datos.ahora, 1);
+  // Las de la app se editan en la app: tienen un solo destino y otros datos.
+  const editable = (carga) => carga.del_panel && ["publicada", "espera_comision"].includes(carga.estado);
+  const vencida = (carga) => editable(carga) && carga.carga_en < datos.ahora;
   const seguro = (carga) => carga.metodo_pago === "transferencia_stripe";
   // Con pago seguro hay que dejar el dinero retenido; si no, no se puede confirmar la entrega.
   const faltaRetener = (carga) => seguro(carga) && ["asignada", "en_camino", "por_confirmar"].includes(carga.estado) && !["retenido", "liberado"].includes(carga.pago_estado);
@@ -113,7 +116,7 @@ window.TracPremiumCarga = (base) => {
 
   const panel = {
     ...base, PATH, IVA, ESTADOS, PAGOS, traer, datos: () => datos, dia, momento, sumarDias, cuantos, enlace, ultima, ruta, tamano, internacional,
-    documento, nombreComision, nombreDeComision, total, faltaDocumento, seguro, faltaRetener, seDebe, vence, vacio, tarjeta, fichero, elegir, cajaError, lugares, paradas, trazar, comoFecha,
+    documento, nombreComision, nombreDeComision, total, faltaDocumento, editable, vencida, seguro, faltaRetener, seDebe, vence, vacio, tarjeta, fichero, elegir, cajaError, lugares, paradas, trazar, comoFecha,
   };
   const ficha = window.TracPremiumCargaFicha(panel);
   const publicar = window.TracPremiumCargaPublicar(panel);
@@ -240,6 +243,14 @@ window.TracPremiumCarga = (base) => {
       if (!subpagina) return listado();
       const carga = datos.cargas.find((otra) => String(otra.id) === subpagina);
       if (!carga) return vacio("Esa carga no existe.", enlace("Ver cargas", "cargas"));
+      if (window.location.hash.endsWith("/editar") && editable(carga)) {
+        base.encabezar({
+          titulo: "Editar carga " + carga.id,
+          bajada: carga.ofertas.length ? "Ya tiene " + cuantos(carga.ofertas.length, "oferta", "ofertas") + ". Si cambiás los lugares, las fechas, la mercancía, el camión o la forma de pago, " + (carga.ofertas.length === 1 ? "se anula." : "se anulan.")
+            : "Los transportistas ven los cambios apenas los guardás.",
+        });
+        return el("div", { class: "home" }, avisoCuenta(), publicar.formulario());
+      }
       return ficha.vista(carga);
     },
   };

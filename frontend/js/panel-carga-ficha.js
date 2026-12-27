@@ -188,7 +188,7 @@ window.TracPremiumCargaFicha = (panel) => {
   });
 
   const cancelar = (carga) => preguntar("Cancelar la carga " + carga.id, carga.estado === "espera_comision" ? "Todavía no se publicó. Si ya depositaste la comisión, escribinos para que te la devolvamos."
-    : carga.ofertas.length ? "Les avisamos a los transportistas que hicieron ofertas." : "Deja de verse en la app.", [
+    : carga.ofertas.length ? "Las ofertas que recibiste quedan rechazadas." : "Deja de verse en la app.", [
     texto("motivo", "Motivo", "Escribí el motivo."),
   ], {
     boton: "Cancelar carga", enCurso: "Cancelando…", clase: "btn-danger", enviar: async (valores) => {
@@ -197,12 +197,12 @@ window.TracPremiumCargaFicha = (panel) => {
     },
   });
 
-  const noVino = (carga) => preguntar(carga.transportista.nombre + " no se presentó", "La carga vuelve a publicarse y la ausencia le queda anotada.", [
+  const noVino = (carga) => preguntar(carga.transportista.nombre + " no se presentó", "La carga queda libre y la ausencia le queda anotada. Para volver a publicarla, cambiale la fecha.", [
     texto("motivo", "Qué pasó", "Escribí qué pasó."),
   ], {
     boton: "Marcar que no vino", enviar: async (valores) => {
       await api("POST", "/cargas/" + carga.id + "/no-show", valores);
-      return "Anotado. La carga volvió a publicarse.";
+      return "Anotado. Cambiá la fecha de carga para volver a publicarla.";
     },
   });
 
@@ -237,6 +237,8 @@ window.TracPremiumCargaFicha = (panel) => {
     const doc = panel.documento(carga);
     const cuando = carga.carga_en && carga.carga_en.slice(0, 10) <= panel.datos().ahora.slice(0, 10) ? "hoy" : "mañana";
     return [
+      panel.vencida(carga) && aviso("La fecha de carga ya pasó", "Los transportistas no la ven. Poné una fecha nueva y vuelve a publicarse.",
+        panel.enlace("Cambiar la fecha", "cargas/" + carga.id + "/editar", "btn-primary")),
       carga.estado === "por_confirmar" && aviso(carga.entregas.length > 1 ? "El transportista terminó el reparto" : "La mercancía llegó",
         "Revisá " + (carga.entregas.length > 1 ? "los albaranes" : "el albarán") + " y confirmá si está todo bien.",
         button("Reportar un problema", () => reportar(carga)), button("Confirmar entrega", () => confirmarEntrega(carga), "btn-primary")),
@@ -293,6 +295,7 @@ window.TracPremiumCargaFicha = (panel) => {
     carga.pallets && ["Palés", unir(numero(carga.pallets), PALES[carga.tipo_pallet])],
     ["Camión", unir(CAMIONES[carga.camion] || carga.camion || "Cualquiera", carga.requisitos.map((nombre) => REQUISITOS[nombre]).join(", "))],
     carga.adr && ["Mercancía peligrosa (ADR)", carga.adr.un ? "UN " + carga.adr.un + ", " + carga.adr.nombre + ", clase " + carga.adr.clase + (carga.adr.grupo ? ", grupo " + carga.adr.grupo : "") : "Sí"],
+    carga.temperatura && ["Temperatura", carga.temperatura],
     carga.valor_declarado && ["Valor declarado", euros(carga.valor_declarado)],
     carga.notas && ["Notas", carga.notas],
   ]));
@@ -370,11 +373,12 @@ window.TracPremiumCargaFicha = (panel) => {
       pasos(carga),
       carga.estado === "espera_comision" && depositar(carga),
       ...avisos(carga),
-      carga.estado === "publicada" && ofertas(carga),
+      carga.estado === "publicada" && !panel.vencida(carga) && ofertas(carga),
       el("div", { class: "nave-space" },
         el("div", { class: "home" }, recorrido(carga), documentos(carga)),
         el("div", { class: "home" }, carga.transportista && quienLleva(carga), dinero(carga), datosCarga(carga))),
       el("div", { class: "panel-row-actions" },
+        panel.editable(carga) && panel.enlace("Editar carga", "cargas/" + carga.id + "/editar"),
         carga.del_panel && panel.enlace("Publicar otra igual", "cargas/nueva/" + carga.id),
         carga.estado === "en_camino" && button("Reportar un problema", () => reportar(carga), "btn-danger"),
         carga.estado === "asignada" && vencida && !carga.en_origen && button("El camión no vino", () => noVino(carga), "btn-danger"),

@@ -1,4 +1,4 @@
-// Publicar una carga: lugares confirmados en el mapa, una o varias entregas, recorrido, mercancía y precio.
+// Publicar o editar una carga: lugares confirmados en el mapa, una o varias entregas, recorrido, mercancía y precio.
 window.TracPremiumCargaPublicar = (panel) => {
   const { el, button, api, numero, euros, conBoton, avisar, PATH, IVA, PAGOS, cuantos } = panel;
   const { clave, enMapa } = TracPremiumTextoLugar;
@@ -26,10 +26,16 @@ window.TracPremiumCargaPublicar = (panel) => {
   const guardado = (lugar) => panel.datos().lugares.find((otro) => clave(otro) === clave(lugar)) || lugar;
 
   const formulario = () => {
-    const [seccion, , pedida] = window.location.hash.slice(1).split("/");
+    const [seccion, pagina, tercera] = window.location.hash.slice(1).split("/");
+    const editando = seccion === "cargas" && pagina !== "nueva";
+    const pedida = editando ? pagina : tercera;
     const modelo = seccion === "cargas" && panel.datos().cargas.find((carga) => String(carga.id) === pedida);
     const previo = modelo || { entregas: [{}], requisitos: [] };
     const desdeAgenda = (tipo) => (pedida === tipo ? panel.datos().lugares.find(({ id }) => String(id) === window.location.hash.split("/")[3]) : null);
+    // Al editar se parte del lugar tal cual se publicó: tomarlo de la agenda podría cambiarlo sin querer.
+    const lugarDe = editando ? (lugar) => lugar : guardado;
+    // Lo ya pagado se calculó con el precio, la urgencia y la forma de pago.
+    const pagada = editando && (Boolean(modelo.comision_recibida_en) || ["retenido", "liberado"].includes(modelo.pago_estado));
     const lugares = panel.lugares();
     const { ahora } = panel.datos();
     let contador = 0;
@@ -59,8 +65,8 @@ window.TracPremiumCargaPublicar = (panel) => {
 
     // ---------- Dónde ----------
 
-    const origen = lugares.ranura({ campo: "origen", titulo: "Lugar de carga", lugar: modelo ? guardado(modelo.origen) : desdeAgenda("origen"), alCambiar: cambio });
-    const cargaEn = conNota(campo("p-carga_en", "Fecha y hora de carga", "", { type: "datetime-local", min: ahora }));
+    const origen = lugares.ranura({ campo: "origen", titulo: "Lugar de carga", lugar: modelo ? lugarDe(modelo.origen) : desdeAgenda("origen"), alCambiar: cambio });
+    const cargaEn = conNota(campo("p-carga_en", "Fecha y hora de carga", editando ? modelo.carga_en : "", { type: "datetime-local", min: ahora }));
     const otraHora = el("p", { class: "muted", hidden: true }, "Anotá todas las horas con la hora de España.");
     const entregas = el("div");
     const cajas = () => [...entregas.children];
@@ -78,7 +84,7 @@ window.TracPremiumCargaPublicar = (panel) => {
       });
       const pallets = campo("e" + n + "-pallets", "Palés", entrega.pallets, { type: "number", inputmode: "numeric", min: 1, max: 200, step: 1, opcional: true });
       const peso = campo("e" + n + "-peso", "Peso (kg)", entrega.peso_kg, { type: "number", inputmode: "numeric", min: 1, max: 200000, step: 1 });
-      const hora = conNota(campo("e" + n + "-hora", "Fecha y hora de entrega", "", { type: "datetime-local", clase: "is-full" }));
+      const hora = conNota(campo("e" + n + "-hora", "Fecha y hora de entrega", editando ? entrega.entrega_en : "", { type: "datetime-local", clase: "is-full" }));
       const quitar = button("Quitar entrega", () => {
         caja.remove();
         numerar();
@@ -135,7 +141,7 @@ window.TracPremiumCargaPublicar = (panel) => {
     const tipoPale = campo("p-tipo", "Tipo de palé", (modelo && modelo.tipo_pallet) || "europeo", { opciones: Object.entries(PALES).map(([codigo, [nombre]]) => [codigo, nombre]) });
     const camion = campo("p-camion", "Camión", (modelo && modelo.camion) || "trailer", { opciones: CAMIONES });
     const valor = campo("p-valor", "Valor declarado (€)", modelo && modelo.valor_declarado, { type: "number", inputmode: "decimal", min: 0, max: 99999999, step: "0.01", opcional: true });
-    const temperatura = campo("p-temperatura", "Temperatura", "", { maxlength: 60, placeholder: "2 a 8 °C" });
+    const temperatura = campo("p-temperatura", "Temperatura", modelo && modelo.temperatura, { maxlength: 60, placeholder: "2 a 8 °C" });
     const notas = campo("p-notas", "Notas para el transportista", modelo && modelo.notas, { rows: 3, maxlength: 1000, opcional: true, clase: "is-full" });
     const adrPrevio = (modelo && modelo.adr) || {};
     const adr = {
@@ -192,23 +198,25 @@ window.TracPremiumCargaPublicar = (panel) => {
       // Urgente sin Stripe: primero se deposita la comisión. Sin una cuenta donde hacerlo, solo Stripe.
       const conDeposito = Boolean(panel.datos().cuenta_comision);
       const opciones = ["transferencia_stripe", ...(urgente.checked && !conDeposito ? [] : ["cheque_30", "cheque_60", ...(efectivo ? ["efectivo"] : [])])];
+      if (pagada) opciones.splice(0, opciones.length, elegido);
       if (!opciones.includes(elegido)) elegido = opciones[0];
       control(metodo).replaceChildren(...opciones.map((codigo) => el("option", { value: codigo, selected: codigo === elegido }, PAGOS[codigo][0])));
-      notaPago.textContent = PAGOS[elegido][1] + (efectivo ? "" : " En efectivo solo se puede si el total con IVA es menor a 1.000 €.")
+      notaPago.textContent = pagada ? "Ya pagaste por esta carga, así que el precio, la urgencia y la forma de pago no se cambian." : PAGOS[elegido][1] + (efectivo ? "" : " En efectivo solo se puede si el total con IVA es menor a 1.000 €.")
         + (!urgente.checked ? "" : !conDeposito ? " Las cargas urgentes se pagan solo así."
           : elegido === "transferencia_stripe" ? "" : " Como es urgente, la carga se publica cuando deposites la comisión en la cuenta de TracPremium. Los datos para hacerlo te aparecen al publicar.");
-      const comision = base * ((elegido === "transferencia_stripe" ? COMISION : 0) + (urgente.checked ? COMISION : 0));
+      const comision = pagada ? modelo.comision : base * ((elegido === "transferencia_stripe" ? COMISION : 0) + (urgente.checked ? COMISION : 0));
       desglose.replaceChildren(...(base ? [panel.fichero([
         ["Flete", euros(base)], ["IVA (21 %)", euros(base * IVA)],
         comision > 0 && [panel.nombreComision(base, comision), euros(comision)],
         ["Total", euros(base * (1 + IVA) + comision)],
       ])] : []));
     };
+    [control(precio), control(metodo), urgente].forEach((nodo) => { nodo.disabled = pagada; });
     control(metodo).addEventListener("change", (evento) => { elegido = evento.target.value; cobrar(); });
 
     // ---------- Enviar ----------
 
-    const guardar = el("button", { type: "submit", class: "btn btn-primary is-last" }, "Publicar carga");
+    const guardar = el("button", { type: "submit", class: "btn btn-primary is-last" }, editando ? "Guardar cambios" : "Publicar carga");
 
     const leer = () => {
       const falla = (texto, donde) => { throw Object.assign(new Error(texto), { control: donde }); };
@@ -256,6 +264,27 @@ window.TracPremiumCargaPublicar = (panel) => {
       };
     };
 
+    const publicar = async (datos) => {
+      const { cargaId, carga } = await api("POST", PATH + "/cargas", datos);
+      return {
+        id: cargaId, aviso: carga && carga.estado === "pendiente"
+          ? "Carga " + cargaId + " guardada. Se publica cuando recibamos la comisión." : "Carga " + cargaId + " publicada. Los transportistas ya la ven.",
+      };
+    };
+    // Si se anulan ofertas, el servidor lo dice antes de guardar. Sin permiso no se guarda nada.
+    const editar = async (datos, anular = false) => {
+      try {
+        const { data } = await api("PUT", PATH + "/cargas/" + modelo.id, { ...datos, anular_ofertas: anular });
+        return {
+          id: modelo.id, aviso: "Cambios guardados." + (anular ? " Les avisamos a los transportistas para que vuelvan a ofertar." : "")
+            + (data && data.estado === "pendiente" ? " La carga se publica cuando recibamos la comisión." : ""),
+        };
+      } catch (fallo) {
+        if (anular || !fallo.data || fallo.data.code !== "ANULA_OFERTAS") throw fallo;
+        return window.confirm(fallo.message + " Les avisamos para que vuelvan a ofertar. ¿Guardar igual?") ? editar(datos, true) : null;
+      }
+    };
+
     const bloque = (titulo, ...contenido) => el("fieldset", { class: "load" }, el("legend", {}, titulo), ...contenido);
     const form = el("form", { class: "trip-form", novalidate: true },
       bloque("Lugar y hora de carga", origen.nodo, cargaEn, otraHora),
@@ -268,12 +297,13 @@ window.TracPremiumCargaPublicar = (panel) => {
         certificados,
         temperatura, datosAdr, el("div", { class: "dialog-grid" }, notas)),
       bloque("Precio",
+        editando && modelo.estado === "espera_comision" && el("p", {}, "Si ya depositaste la comisión, escribinos antes de cambiar el precio, la urgencia o la forma de pago."),
         el("div", { class: "dialog-grid" }, precio, metodo), notaPago,
         el("div", { class: "checks" }, el("label", { class: "check", for: "p-urgente" }, urgente, "Es urgente. Se muestra primero y suma un 3 % de comisión.")), desglose),
       error,
-      el("div", { class: "dialog-actions" }, button("Volver", () => { window.location.hash = "cargas"; }), guardar));
+      el("div", { class: "dialog-actions" }, button("Volver", () => { window.location.hash = editando ? "cargas/" + modelo.id : "cargas"; }), guardar));
 
-    previo.entregas.forEach((entrega) => crearEntrega(entrega, entrega.ciudad ? guardado({ ...entrega, nombre: entrega.destinatario }) : desdeAgenda("destino")));
+    previo.entregas.forEach((entrega) => crearEntrega(entrega, entrega.ciudad ? lugarDe({ ...entrega, nombre: entrega.destinatario }) : desdeAgenda("destino")));
     numerar();
     ajustar();
     cobrar();
@@ -298,13 +328,13 @@ window.TracPremiumCargaPublicar = (panel) => {
         mostrarError(fallo.message, fallo.control);
         return;
       }
-      conBoton(guardar, "Publicando…", async () => {
-        const { cargaId, carga } = await api("POST", PATH + "/cargas", datos);
+      conBoton(guardar, editando ? "Guardando…" : "Publicando…", async () => {
+        const hecho = editando ? await editar(datos) : await publicar(datos);
+        if (!hecho) return;
         panel.marcarCambios(false);
-        window.location.hash = "cargas/" + cargaId;
+        window.location.hash = "cargas/" + hecho.id;
         // El cambio de sección esconde los avisos: este va después.
-        window.addEventListener("hashchange", () => avisar(carga && carga.estado === "pendiente"
-          ? "Carga " + cargaId + " guardada. Se publica cuando recibamos la comisión." : "Carga " + cargaId + " publicada. Los transportistas ya la ven."), { once: true });
+        window.addEventListener("hashchange", () => avisar(hecho.aviso), { once: true });
       }).catch((fallo) => {
         const faltan = ((fallo.data && fallo.data.documentos_bloqueantes) || []).map(({ label, type }) => label || type).filter(Boolean);
         mostrarError(fallo.message + (faltan.length ? " Falta: " + faltan.join(", ") + "." : ""));
