@@ -6,6 +6,8 @@
     nave: "Dueño de nave",
     generador: "Cargador",
     transportista: "Transportista",
+    admin: "Administrador",
+    superadmin: "Administrador",
   };
 
   global.TracPremiumSession = {
@@ -39,6 +41,7 @@
       if (session && session.rol === ROLE_LABELS.transportista) return "./panel.html";
       if (session && session.rol === ROLE_LABELS.dueno_nave) return "./panel-nave.html";
       if (session && session.rol === ROLE_LABELS.generador) return "./panel-carga.html";
+      if (session && session.rol === ROLE_LABELS.admin) return "./panel-admin.html";
       return "./cuenta.html";
     },
     clear: function () {

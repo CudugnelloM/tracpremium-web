@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Panel de administración de TracPremium.">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://cudugnellom.github.io/tracpremium-web/pages/panel-admin.html">
+  <link rel="icon" href="../img/icon.png">
+  <script src="../js/tema.js"></script>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/panel.css">
+  <link rel="stylesheet" href="../css/panel-nave.css">
+  <link rel="stylesheet" href="../css/panel-admin.css">
+  <title>Administración | TracPremium</title>
+</head>
+<body class="panel" data-panel="./panel-admin.html">
+  <header class="site-header">
+    <div class="panel-top">
+      <a class="brand" href="./panel-admin.html">
+        <img src="../img/icon.png" alt="" width="34" height="34">
+        TracPremium
+      </a>
+      <div class="panel-account">
+        <button type="button" id="temaBtn">Modo oscuro</button>
+        <a href="./cuenta.html" id="accountLink">Mi cuenta</a>
+        <button type="button" id="logoutBtn">Cerrar sesión</button>
+      </div>
+    </div>
+    <nav class="panel-tabs" aria-label="Secciones">
+      <a href="#inicio">Inicio</a>
+      <a href="#validaciones">Validaciones <span class="tab-count" data-cuenta="validaciones" hidden></span></a>
+      <a href="#empresas">Empresas</a>
+      <a href="#conflictos">Conflictos <span class="tab-count" data-cuenta="conflictos" hidden></span></a>
+      <a href="#finanzas">Finanzas <span class="tab-count" data-cuenta="finanzas" hidden></span></a>
+      <a href="#seguridad">Seguridad <span class="tab-count" data-cuenta="seguridad" hidden></span></a>
+    </nav>
+  </header>
+
+  <main class="panel-main">
+    <div class="panel-notice" id="notice" role="status" hidden>
+      <span></span>
+      <button type="button">Cerrar</button>
+    </div>
+    <div class="panel-head">
+      <div>
+        <h1 id="title"></h1>
+        <p class="muted" id="subtitle" hidden></p>
+      </div>
+      <div class="panel-row-actions">
+        <button class="btn btn-outline" type="button" id="selfBtn" hidden></button>
+        <button class="btn btn-primary" type="button" id="addBtn"></button>
+      </div>
+    </div>
+    <div class="form-field panel-search" id="searchBox">
+      <label for="search">Buscar</label>
+      <input id="search" type="search" autocomplete="off">
+    </div>
+    <div class="panel-filters" id="filters" role="group" aria-label="Filtrar" hidden></div>
+    <div class="panel-card" id="list" aria-live="polite"></div>
+  </main>
+
+  <dialog class="panel-dialog" id="dialog" aria-labelledby="dialogTitle"></dialog>
+
+  <script src="../js/session.js"></script>
+  <script src="../js/auth-api.js"></script>
+  <script src="../js/panel-admin-validar.js"></script>
+  <script src="../js/panel-admin-empresas.js"></script>
+  <script src="../js/panel-admin-finanzas.js"></script>
+  <script src="../js/panel-admin.js"></script>
+  <script src="../js/panel.js"></script>
+</body>
+</html>

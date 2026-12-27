@@ -173,6 +173,7 @@
     recargar: () => cargar(),
     refrescar: () => refrescar(),
     verArchivo: (...args) => verArchivo(...args),
+    archivo: (url) => TracPremiumAuthAPI.getFile(url, session.token),
     abrirFicha: (...args) => abrirFicha(...args),
     encabezar: ({ titulo, bajada }) => {
       if (titulo) $("title").textContent = titulo;
@@ -188,7 +189,6 @@
     // Viajes tiene su propia lista y formulario: ver panel-viajes.js.
     const viajes = TracPremiumViajes({
       ...utiles, costos,
-      archivo: (url) => TracPremiumAuthAPI.getFile(url, session.token),
       recargar: async () => { await cargar(); return registros; },
       agregarCliente: (alGuardar) => abrirFicha(null, "clientes", alGuardar),
     });
@@ -220,7 +220,7 @@
   };
 
   // En las páginas del dueño de nave y del dueño de carga las secciones son otras.
-  const deOtroRol = window.TracPremiumNave || window.TracPremiumCarga;
+  const deOtroRol = window.TracPremiumNave || window.TracPremiumCarga || window.TracPremiumAdmin;
   const SECCIONES = deOtroRol ? deOtroRol(utiles) : armarFlota();
 
   let clave;

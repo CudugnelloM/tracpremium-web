@@ -8,6 +8,7 @@
     return (
       (data && data.errors && data.errors[0] && data.errors[0].msg) ||
       (data && data.message) ||
+      (data && typeof data.error === "string" && data.error) ||
       fallback ||
       "Ocurrió un error. Intentá nuevamente."
     );
