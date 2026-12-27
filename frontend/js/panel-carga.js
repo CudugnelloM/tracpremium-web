@@ -6,6 +6,7 @@ window.TracPremiumCarga = (base) => {
   const IVA = 0.21;
 
   const ESTADOS = {
+    espera_comision: ["Falta la comisión", "is-alert"],
     publicada: ["Publicada", "is-on"],
     asignada: ["Asignada", "is-dark"],
     en_camino: ["En camino", "is-dark"],
@@ -42,6 +43,8 @@ window.TracPremiumCarga = (base) => {
   const fechas = (carga) => "Carga " + momento(carga.carga_en) + ". " + (carga.entregas.length > 1 ? "Última entrega " : "Entrega ") + momento(ultima(carga).entrega_en) + ".";
   const internacional = (carga) => carga.entregas.some((entrega) => entrega.pais && carga.origen.pais && entrega.pais !== carga.origen.pais);
   const documento = (carga) => (internacional(carga) ? "eCMR" : "DeCA");
+  // Urgente sin Stripe: la comisión se deposita antes, y no cambia con el precio que se acuerde.
+  const nombreDeComision = (carga) => (carga.comision_recibida_en ? "Comisión de TracPremium (ya depositada)" : nombreComision(carga.precio, carga.comision));
   const nombreComision = (precio, comision) => "Comisión de TracPremium (" + Math.round(comision / precio * 100) + " %)";
   const total = (carga) => carga.precio * (1 + IVA) + carga.comision;
 
@@ -56,6 +59,7 @@ window.TracPremiumCarga = (base) => {
 
   // Lo que espera a esta persona, de lo más urgente a lo menos.
   const pendiente = (carga) => {
+    if (carga.estado === "espera_comision") return ["Falta depositar la comisión de " + euros(carga.comision) + " para publicarla", "Ver cómo depositar"];
     if (carga.estado === "por_confirmar") return ["Llegó. Revisá el albarán y confirmá la entrega.", "Revisar y confirmar"];
     if (carga.estado === "publicada" && carga.ofertas.length) return [cuantos(carga.ofertas.length, "oferta", "ofertas") + " para contestar", "Comparar ofertas"];
     if (faltaDocumento(carga)) return ["Carga " + (carga.carga_en.slice(0, 10) <= datos.ahora.slice(0, 10) ? "hoy" : "mañana") + " y no hay " + documento(carga), "Resolver"];
@@ -109,7 +113,7 @@ window.TracPremiumCarga = (base) => {
 
   const panel = {
     ...base, PATH, IVA, ESTADOS, PAGOS, traer, datos: () => datos, dia, momento, sumarDias, cuantos, enlace, ultima, ruta, tamano, internacional,
-    documento, nombreComision, total, faltaDocumento, seguro, faltaRetener, seDebe, vence, vacio, tarjeta, fichero, elegir, cajaError, lugares, paradas, trazar, comoFecha,
+    documento, nombreComision, nombreDeComision, total, faltaDocumento, seguro, faltaRetener, seDebe, vence, vacio, tarjeta, fichero, elegir, cajaError, lugares, paradas, trazar, comoFecha,
   };
   const ficha = window.TracPremiumCargaFicha(panel);
   const publicar = window.TracPremiumCargaPublicar(panel);
@@ -177,7 +181,7 @@ window.TracPremiumCarga = (base) => {
   // ---------- Cargas ----------
 
   const FILTROS = [
-    ["todas", "Todas", () => true],
+    ["todas", "Todas", () => true], ["espera_comision", "Falta la comisión"],
     ["publicada", "Publicadas"], ["asignada", "Asignadas"], ["en_camino", "En camino"], ["por_confirmar", "Por confirmar"],
     ["entregada", "Entregadas"], ["conflicto", "En conflicto"],
     ["cancelada", "Canceladas", (carga) => ["cancelada", "caducada"].includes(carga.estado)],

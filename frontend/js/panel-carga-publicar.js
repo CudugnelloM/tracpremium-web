@@ -189,10 +189,14 @@ window.TracPremiumCargaPublicar = (panel) => {
     const cobrar = () => {
       const base = Number(control(precio).value) || 0;
       const efectivo = base * (1 + IVA) < 1000; // el límite legal para pagar en efectivo
-      const opciones = ["transferencia_stripe", "cheque_30", "cheque_60", ...(efectivo ? ["efectivo"] : [])];
+      // Urgente sin Stripe: primero se deposita la comisión. Sin una cuenta donde hacerlo, solo Stripe.
+      const conDeposito = Boolean(panel.datos().cuenta_comision);
+      const opciones = ["transferencia_stripe", ...(urgente.checked && !conDeposito ? [] : ["cheque_30", "cheque_60", ...(efectivo ? ["efectivo"] : [])])];
       if (!opciones.includes(elegido)) elegido = opciones[0];
       control(metodo).replaceChildren(...opciones.map((codigo) => el("option", { value: codigo, selected: codigo === elegido }, PAGOS[codigo][0])));
-      notaPago.textContent = PAGOS[elegido][1] + (efectivo ? "" : " En efectivo solo se puede si el total con IVA es menor a 1.000 €.");
+      notaPago.textContent = PAGOS[elegido][1] + (efectivo ? "" : " En efectivo solo se puede si el total con IVA es menor a 1.000 €.")
+        + (!urgente.checked ? "" : !conDeposito ? " Las cargas urgentes se pagan solo así."
+          : elegido === "transferencia_stripe" ? "" : " Como es urgente, la carga se publica cuando deposites la comisión en la cuenta de TracPremium. Los datos para hacerlo te aparecen al publicar.");
       const comision = base * ((elegido === "transferencia_stripe" ? COMISION : 0) + (urgente.checked ? COMISION : 0));
       desglose.replaceChildren(...(base ? [panel.fichero([
         ["Flete", euros(base)], ["IVA (21 %)", euros(base * IVA)],
@@ -295,11 +299,12 @@ window.TracPremiumCargaPublicar = (panel) => {
         return;
       }
       conBoton(guardar, "Publicando…", async () => {
-        const { cargaId } = await api("POST", PATH + "/cargas", datos);
+        const { cargaId, carga } = await api("POST", PATH + "/cargas", datos);
         panel.marcarCambios(false);
         window.location.hash = "cargas/" + cargaId;
         // El cambio de sección esconde los avisos: este va después.
-        window.addEventListener("hashchange", () => avisar("Carga " + cargaId + " publicada. Los transportistas ya la ven."), { once: true });
+        window.addEventListener("hashchange", () => avisar(carga && carga.estado === "pendiente"
+          ? "Carga " + cargaId + " guardada. Se publica cuando recibamos la comisión." : "Carga " + cargaId + " publicada. Los transportistas ya la ven."), { once: true });
       }).catch((fallo) => {
         const faltan = ((fallo.data && fallo.data.documentos_bloqueantes) || []).map(({ label, type }) => label || type).filter(Boolean);
         mostrarError(fallo.message + (faltan.length ? " Falta: " + faltan.join(", ") + "." : ""));

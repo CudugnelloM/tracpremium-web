@@ -186,7 +186,8 @@ window.TracPremiumCargaFicha = (panel) => {
     },
   });
 
-  const cancelar = (carga) => preguntar("Cancelar la carga " + carga.id, carga.ofertas.length ? "Les avisamos a los transportistas que hicieron ofertas." : "Deja de verse en la app.", [
+  const cancelar = (carga) => preguntar("Cancelar la carga " + carga.id, carga.estado === "espera_comision" ? "Todavía no se publicó. Si ya depositaste la comisión, escribinos para que te la devolvamos."
+    : carga.ofertas.length ? "Les avisamos a los transportistas que hicieron ofertas." : "Deja de verse en la app.", [
     texto("motivo", "Motivo", "Escribí el motivo."),
   ], {
     boton: "Cancelar carga", enCurso: "Cancelando…", clase: "btn-danger", enviar: async (valores) => {
@@ -218,6 +219,18 @@ window.TracPremiumCargaFicha = (panel) => {
 
   const aviso = (titulo, bajada, ...acciones) => el("section", { class: "nave-truck" },
     el("div", {}, el("h2", {}, titulo), el("p", {}, bajada)), el("div", { class: "panel-row-actions" }, ...acciones));
+
+  const depositar = (carga) => {
+    const cuenta = panel.datos().cuenta_comision;
+    const copiar = button("Copiar IBAN", () => navigator.clipboard.writeText(cuenta.iban)
+      .then(() => avisar("IBAN copiado."), () => avisar("No se pudo copiar. Seleccioná el IBAN y copialo a mano.")));
+    return tarjeta("Depositá la comisión para publicarla",
+      el("p", {}, "Los transportistas todavía no ven esta carga. Se publica cuando TracPremium confirma que recibió el depósito, y te avisamos."),
+      cuenta ? fichero([["Importe", euros(carga.comision)], ["IBAN", cuenta.iban], ["Titular", cuenta.titular], ["Concepto", "Carga " + carga.id]])
+        : el("p", {}, "Escribinos para que te pasemos los datos de la cuenta."),
+      cuenta && el("p", { class: "muted" }, "Poné el concepto tal cual: así sabemos de qué carga es. El flete se lo pagás aparte al transportista."),
+      cuenta && el("div", { class: "panel-row-actions" }, copiar));
+  };
 
   const avisos = (carga) => {
     const doc = panel.documento(carga);
@@ -314,7 +327,7 @@ window.TracPremiumCargaFicha = (panel) => {
     return tarjeta("Lo que pagás", fichero([
       ["Flete", euros(carga.precio)],
       ["IVA (21 %)", euros(carga.precio * IVA)],
-      carga.comision > 0 && [panel.nombreComision(carga.precio, carga.comision), euros(carga.comision)],
+      carga.comision > 0 && [panel.nombreDeComision(carga), euros(carga.comision)],
       ["Total", euros(panel.total(carga))],
       ["Cómo", (panel.PAGOS[carga.metodo_pago] || [carga.metodo_pago])[0]],
     ]), el("p", {}, textoPago(carga)), error,
@@ -346,13 +359,14 @@ window.TracPremiumCargaFicha = (panel) => {
 
   const vista = (carga) => {
     const [estado, clase] = panel.ESTADOS[carga.estado];
-    panel.encabezar({ titulo: "Carga " + carga.id + ", " + panel.ruta(carga), bajada: unir(carga.mercancia, panel.tamano(carga), carga.publicada_en && "publicada el " + dia(carga.publicada_en)) });
+    panel.encabezar({ titulo: "Carga " + carga.id + ", " + panel.ruta(carga), bajada: unir(carga.mercancia, panel.tamano(carga), carga.publicada_en && (carga.estado === "espera_comision" ? "guardada el " : "publicada el ") + dia(carga.publicada_en)) });
     const vencida = carga.carga_en && carga.carga_en < panel.datos().ahora;
     return el("div", { class: "home" },
       el("div", { class: "nave-card-head" },
         el("div", { class: "panel-row-actions" }, panel.enlace("Volver a Cargas", "cargas")),
         el("div", { class: "panel-row-actions" }, carga.urgente && el("span", { class: "badge is-on" }, "Urgente"), el("span", { class: "badge " + clase }, estado))),
       pasos(carga),
+      carga.estado === "espera_comision" && depositar(carga),
       ...avisos(carga),
       carga.estado === "publicada" && ofertas(carga),
       el("div", { class: "nave-space" },
@@ -362,7 +376,7 @@ window.TracPremiumCargaFicha = (panel) => {
         carga.del_panel && panel.enlace("Publicar otra igual", "cargas/nueva/" + carga.id),
         carga.estado === "en_camino" && button("Reportar un problema", () => reportar(carga), "btn-danger"),
         carga.estado === "asignada" && vencida && !carga.en_origen && button("El camión no vino", () => noVino(carga), "btn-danger"),
-        carga.estado === "publicada" && button("Cancelar carga", () => cancelar(carga), "btn-danger")));
+        ["publicada", "espera_comision"].includes(carga.estado) && button("Cancelar carga", () => cancelar(carga), "btn-danger")));
   };
 
   return { vista };
