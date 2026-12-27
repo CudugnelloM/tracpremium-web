@@ -36,7 +36,7 @@
       if (error.status === 401) leave();
       // Se puede mirar pero no guardar hasta que TracPremium apruebe la documentación de la cuenta.
       if (error.data && error.data.code === "OPERATIONAL_ACCESS_DENIED") {
-        error.message += window.TracPremiumCarga ? " Revisá tus documentos en Mis datos." : " La documentación de tu cuenta se carga desde la app de TracPremium.";
+        error.message += " Revisá tus documentos en Mis datos.";
       }
       throw error;
     }
@@ -203,8 +203,9 @@
         $("addBtn").hidden = !hayAccion();
       },
     });
+    const cuenta = TracPremiumDocumentosCuenta(utiles).deRol("transportista");
     const inicio = TracPremiumInicio({
-      ...utiles, costos, ubicacion,
+      ...utiles, costos, ubicacion, avisoCuenta: cuenta.aviso,
       viajes: viajes.paraInicio,
       resumenDocumentos: (resumen) => resumenDocumentos(resumen),
       bajada: (texto) => { if (clave === "inicio") utiles.encabezar({ bajada: texto }); }, // pudo cambiar de sección mientras cargaba
@@ -216,6 +217,7 @@
       metricas: costos.seccion,
       naves: TracPremiumReservaNave(utiles),
       cooperativo: TracPremiumCooperativo(utiles),
+      datos: cuenta.seccion,
     };
   };
 

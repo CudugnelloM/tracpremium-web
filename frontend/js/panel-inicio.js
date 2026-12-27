@@ -79,16 +79,18 @@ window.TracPremiumInicio = (panel) => {
     accion: () => { window.location.hash = "viajes/nuevo"; },
     suelta: true,
     vista: async () => {
-      const [{ viajes: todos }, { vehiculos }, { choferes }, ubicados] = await Promise.all([
+      const [{ viajes: todos }, { vehiculos }, { choferes }, ubicados, avisoCuenta] = await Promise.all([
         api("GET", viajes.path),
         api("GET", "/transportista/vehiculos"),
         api("GET", "/flota/choferes"),
         api("GET", ubicacion.path).then((data) => data.ubicacion).catch(() => []), // sin señal, el resto sirve igual
+        panel.avisoCuenta(),
       ]);
       const activos = ordenar(todos);
       panel.bajada(bajada(activos));
       const filas = activos.slice(0, VISIBLES).map((viaje) => fila(viaje, ubicados.find((otro) => otro.ref === viaje.ref)));
       return el("div", { class: "home" },
+        avisoCuenta,
         el("section", { class: "panel-card", "aria-label": "Viajes en curso y próximos" },
           ...filas,
           !filas.length && el("p", { class: "panel-empty" }, "Cargá un viaje de un cliente tuyo, o van a aparecer acá los que te asignen en TracPremium."),

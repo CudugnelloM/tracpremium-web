@@ -96,6 +96,7 @@ window.TracPremiumNave = (base) => {
   const panel = { ...base, PATH, plano, traer, datos: () => datos, dia, cuantos, enlace, conMedidas, seDebe, cobro, quien, fechas, abrirReserva: (reserva) => abrirReserva(reserva) };
   const ficha = TracPremiumNaveFicha(panel);
   const metricas = TracPremiumNaveMetricas(panel);
+  const cuenta = TracPremiumDocumentosCuenta(base).deRol("nave");
 
   const vacio = (texto, ...acciones) => el("div", { class: "panel-card" }, el("div", { class: "panel-empty" }, el("p", {}, texto), ...acciones));
   const sinNaves = () => vacio("Todavía no registraste ninguna nave. Cargá sus medidas y sus documentos para empezar a recibir reservas.",
@@ -280,8 +281,8 @@ window.TracPremiumNave = (base) => {
     accion: () => { window.location.hash = "naves/nueva"; },
     suelta: true,
     vista: async () => {
-      await traer();
-      if (!datos.naves.length) return sinNaves();
+      const [, avisoCuenta] = await Promise.all([traer(), cuenta.aviso()]);
+      if (!datos.naves.length) return el("div", { class: "home" }, avisoCuenta, sinNaves());
       const pedidos = datos.reservas.filter((reserva) => reserva.estado === "pendiente");
       const camiones = enCamino();
       const libres = datos.naves.filter(conMedidas).reduce((suma, nave) => {
@@ -294,6 +295,7 @@ window.TracPremiumNave = (base) => {
       }
       reloj();
       return el("div", { class: "home" },
+        avisoCuenta,
         ...camiones.filter((reserva) => reserva.camion && reserva.camion.km <= laNave(reserva).aviso_km).map(camionCerca),
         el("div", { class: "nave-cards" }, ...datos.naves.map(tarjetaNave)),
         el("section", { class: "panel-card nave-card" },
@@ -543,5 +545,5 @@ window.TracPremiumNave = (base) => {
     }, CADA_MS);
   };
 
-  return { inicio, espacio: seccionEspacio, reservas, llegadas, metricas, naves: ficha.seccion };
+  return { inicio, espacio: seccionEspacio, reservas, llegadas, metricas, naves: ficha.seccion, datos: cuenta.seccion };
 };

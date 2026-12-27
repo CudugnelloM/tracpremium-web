@@ -52,7 +52,7 @@ window.TracPremiumCooperativo = (panel) => {
     const faltan = (estado.eligibility && estado.eligibility.missingDocuments) || [];
     if (estado.accessCodeGranted) {
       return caja(el("p", {}, faltan.length
-        ? "Tu código ya está validado. Falta que TracPremium apruebe: " + faltan.map((tipo) => DOCUMENTOS[tipo] || tipo).join(", ") + ". Se cargan desde la app."
+        ? "Tu código ya está validado. Falta que TracPremium apruebe: " + faltan.map((tipo) => DOCUMENTOS[tipo] || tipo).join(", ") + ". Se cargan en Mis datos."
         : MENSAJES[estado.code] || estado.message));
     }
     const error = el("p", { class: "form-error", role: "alert" });

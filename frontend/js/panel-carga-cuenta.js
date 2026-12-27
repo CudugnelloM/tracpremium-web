@@ -117,12 +117,6 @@ window.TracPremiumCargaCuenta = (panel) => {
   // ---------- Mis datos ----------
 
   const TIPOS = [["empresa", "Empresa"], ["autonomo", "Autónomo"], ["persona_fisica", "Persona física"]];
-  const ESTADOS_DOC = {
-    APROBADO: ["Aprobado", "is-good"],
-    RECHAZADO: ["Rechazado. Subilo de nuevo", "is-bad"],
-    REQUIERE_ACTUALIZACION: ["Hay que actualizarlo", "is-bad"],
-    VENCIDO: ["Vencido", "is-bad"],
-  };
 
   const datosFiscales = (perfil) => {
     const [error, mostrarError] = cajaError();
@@ -170,50 +164,10 @@ window.TracPremiumCargaCuenta = (panel) => {
     return tarjeta("Datos de facturación", form);
   };
 
-  const documentos = (titulo, lista, subidos, nota) => {
-    const [error, mostrarError] = cajaError();
-    const fila = (doc) => {
-      const subido = subidos.find((otro) => otro.tipo_documento === doc.tipo);
-      const [texto, clase] = !doc.cargado ? [doc.obligatorio ? "Falta" : "Sin cargar", doc.obligatorio ? "is-bad" : "muted"] : ESTADOS_DOC[doc.estado] || ["TracPremium lo está revisando", "is-warn"];
-      const archivo = el("input", { type: "file", accept: "application/pdf,image/jpeg,image/png", hidden: true });
-      // Los certificados llevan vencimiento; los documentos de la cuenta, no.
-      const vence = "vence_en" in doc && el("input", { type: "date", id: "v-" + doc.tipo, min: panel.hoyEnEspana() });
-      if (vence) vence.value = doc.vence_en || "";
-      const subir = button(doc.cargado ? "Reemplazar" : "Subir", () => {
-        if (vence && !(vence.value >= panel.hoyEnEspana())) {
-          mostrarError(doc.nombre + (vence.value ? ": esa fecha ya pasó." : ": primero poné la fecha de vencimiento."));
-          vence.focus();
-          return;
-        }
-        // El backend deja en revisión toda la cuenta con cualquier archivo nuevo.
-        if (!panel.datos().cuenta.habilitada || window.confirm("TracPremium revisa cada archivo nuevo. Hasta que lo apruebe no vas a poder publicar cargas ni aceptar ofertas. ¿Seguir?")) archivo.click();
-      });
-      subir.setAttribute("aria-label", subir.textContent + " " + doc.nombre);
-      archivo.addEventListener("change", () => {
-        if (!archivo.files[0]) return;
-        const datos = new FormData();
-        datos.append("tipo_documento", doc.tipo);
-        if (vence) datos.append("fecha_vencimiento", vence.value);
-        datos.append("documento", archivo.files[0]);
-        archivo.value = "";
-        mostrarError("");
-        conBoton(subir, "Subiendo…", async () => {
-          await api("POST", "/documentos/subir", datos);
-          await panel.recargar();
-          avisar(doc.nombre + ": lo recibimos. TracPremium lo va a revisar.");
-        }).catch((fallo) => mostrarError(fallo.message));
-      });
-      const url = subido && subido.url_segura;
-      const ver = url && button("Ver", () => panel.verArchivo({ url, nombre: doc.nombre }, mostrarError));
-      if (ver) ver.setAttribute("aria-label", "Ver " + doc.nombre);
-      return el("div", { class: "panel-row" },
-        el("div", { class: "panel-row-main" }, el("strong", {}, doc.nombre), el("span", { class: clase }, texto),
-          subido && subido.comentario_rechazo && doc.estado !== "APROBADO" && el("span", { class: "signal" }, "Motivo: " + subido.comentario_rechazo)),
-        vence && el("div", { class: "form-field doc-date" }, el("label", { for: vence.id }, "Vence el"), vence),
-        el("div", { class: "panel-row-actions" }, ver, subir, archivo));
-    };
-    return tarjeta(titulo, el("p", { class: "muted" }, nota), error, el("div", {}, ...lista.map(fila)));
-  };
+  const documentos = (titulo, lista, subidos, nota) => TracPremiumDocumentosCuenta(panel).tarjeta(titulo, lista.map((doc) => {
+    const subido = subidos.find((otro) => otro.tipo_documento === doc.tipo);
+    return { ...doc, url: subido && subido.url_segura, motivo: doc.estado !== "APROBADO" && subido && subido.comentario_rechazo };
+  }), nota, panel.datos().cuenta.habilitada && "Hasta que lo apruebe no vas a poder publicar cargas ni aceptar ofertas.");
 
   const datos = {
     titulo: "Mis datos",

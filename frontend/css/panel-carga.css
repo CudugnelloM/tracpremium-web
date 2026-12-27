@@ -15,7 +15,6 @@
 
 .fill { display: grid; gap: .4rem; margin: 0 0 1rem; }
 .fill p { margin: 0; }
-.doc-date { flex: 0 1 170px; margin: 0; }
 .publish-notes { margin: 1rem 0 1.5rem; }
 .publish-notes p { margin: 0 0 .4rem; }
 .publish-label { margin: 0; font-weight: 700; }
