@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tracpremium-backend-production-970653718991.europe-southwest1.run.app http://127.0.0.1:5000; connect-src 'self' https://tracpremium-backend-production-970653718991.europe-southwest1.run.app http://127.0.0.1:5000; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Verifica el código enviado a tu correo para activar tu cuenta de TracPremium.">
   <link rel="canonical" href="https://cudugnellom.github.io/tracpremium-web/pages/verificar.html">
@@ -45,7 +46,7 @@
 
         <div class="form-banner" id="verifyBanner" role="status"></div>
 
-        <form id="verifyForm" novalidate>
+        <form id="verifyForm" method="post" novalidate>
           <div class="form-field">
             <label for="email">Correo electrónico</label>
             <input type="email" id="email" name="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com">
@@ -74,125 +75,6 @@
 
   <script src="../js/site.js" defer></script>
   <script src="../js/auth-api.js"></script>
-  <script>
-    (function () {
-      var emailInput = document.getElementById("email");
-      var params = new URLSearchParams(window.location.search);
-      var emailFromUrl = (params.get("email") || "").trim();
-      if (emailFromUrl) {
-        emailInput.value = emailFromUrl;
-        emailInput.readOnly = true;
-      }
-
-      var codeInput = document.getElementById("code");
-      codeInput.addEventListener("input", function () {
-        codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 6);
-      });
-
-      var form = document.getElementById("verifyForm");
-      var errorBox = document.getElementById("verifyError");
-      var banner = document.getElementById("verifyBanner");
-      var submitButton = form.querySelector("button[type=submit]");
-      var submitButtonDefaultText = submitButton.textContent;
-
-      function showError(message) {
-        banner.classList.remove("is-visible");
-        banner.innerHTML = "";
-        errorBox.textContent = message;
-        errorBox.classList.add("is-visible");
-      }
-
-      function showSuccess(message) {
-        errorBox.classList.remove("is-visible");
-        banner.innerHTML = "";
-        banner.appendChild(document.createTextNode(message));
-        var loginLink = document.createElement("a");
-        loginLink.href = "./login.html";
-        loginLink.textContent = "Ir a iniciar sesión";
-        banner.appendChild(loginLink);
-        banner.classList.add("is-visible");
-      }
-
-      form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        errorBox.classList.remove("is-visible");
-        banner.classList.remove("is-visible");
-
-        var email = emailInput.value.trim();
-        var code = codeInput.value.trim();
-
-        if (!email) {
-          showError("Ingresá el correo electrónico asociado a tu cuenta.");
-          return;
-        }
-        if (code.length !== 6) {
-          showError("El código debe tener 6 dígitos.");
-          return;
-        }
-
-        submitButton.disabled = true;
-        submitButton.textContent = "Verificando…";
-        TracPremiumAuthAPI.verifyEmail(email, code)
-          .then(function (response) {
-            showSuccess(response.message || "Email verificado correctamente.");
-          })
-          .catch(function (error) {
-            showError(error.message);
-          })
-          .finally(function () {
-            submitButton.disabled = false;
-            submitButton.textContent = submitButtonDefaultText;
-          });
-      });
-
-      var resendBtn = document.getElementById("resendBtn");
-      var timer = 0;
-      var interval = null;
-      var resendBtnDefaultText = resendBtn.textContent;
-
-      function tick() {
-        timer -= 1;
-        if (timer <= 0) {
-          clearInterval(interval);
-          interval = null;
-          resendBtn.disabled = false;
-          resendBtn.textContent = resendBtnDefaultText;
-        } else {
-          resendBtn.textContent = "Reenviar en " + timer + "s";
-        }
-      }
-
-      resendBtn.addEventListener("click", function () {
-        if (interval) return;
-
-        var email = emailInput.value.trim();
-        if (!email) {
-          showError("Ingresá el correo electrónico asociado a tu cuenta.");
-          return;
-        }
-
-        errorBox.classList.remove("is-visible");
-        banner.classList.remove("is-visible");
-        resendBtn.disabled = true;
-        resendBtn.textContent = "Enviando…";
-
-        TracPremiumAuthAPI.resendCode(email)
-          .then(function (response) {
-            banner.innerHTML = "";
-            banner.appendChild(document.createTextNode(response.message || "Código reenviado."));
-            banner.classList.add("is-visible");
-
-            timer = 60;
-            resendBtn.textContent = "Reenviar en " + timer + "s";
-            interval = setInterval(tick, 1000);
-          })
-          .catch(function (error) {
-            showError(error.message);
-            resendBtn.disabled = false;
-            resendBtn.textContent = resendBtnDefaultText;
-          });
-      });
-    })();
-  </script>
+  <script src="../js/verificar.js"></script>
 </body>
 </html>

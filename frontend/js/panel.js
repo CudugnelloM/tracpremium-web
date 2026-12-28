@@ -667,7 +667,7 @@
   // ---------- Inicio ----------
 
   if (session.nombre) $("accountLink").textContent = session.nombre;
-  $("logoutBtn").addEventListener("click", leave);
+  $("logoutBtn").addEventListener("click", () => TracPremiumSession.logout());
   $("notice").querySelector("button").addEventListener("click", () => { $("notice").hidden = true; });
   $("addBtn").addEventListener("click", agregar);
   $("selfBtn").addEventListener("click", agregarTitular);

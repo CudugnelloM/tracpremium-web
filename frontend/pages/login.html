@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tracpremium-backend-production-970653718991.europe-southwest1.run.app http://127.0.0.1:5000; connect-src 'self' https://tracpremium-backend-production-970653718991.europe-southwest1.run.app http://127.0.0.1:5000; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Inicia sesión en TracPremium.">
   <link rel="canonical" href="https://cudugnellom.github.io/tracpremium-web/pages/login.html">
@@ -45,7 +46,7 @@
 
         <div class="form-banner" id="loginBanner" role="status"></div>
 
-        <form id="loginForm" novalidate>
+        <form id="loginForm" method="post" novalidate>
           <div class="form-field">
             <label for="email">Correo electrónico</label>
             <input type="email" id="email" name="email" autocomplete="email" required placeholder="tucorreo@ejemplo.com">
@@ -59,7 +60,7 @@
           <button type="submit" class="btn btn-primary btn-block btn-lg">Iniciar sesión</button>
         </form>
 
-        <form id="codeForm" novalidate hidden>
+        <form id="codeForm" method="post" novalidate hidden>
           <div class="form-field">
             <label for="code">Código de verificación</label>
             <input type="text" id="code" name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="000000">
@@ -83,106 +84,6 @@
   <script src="../js/site.js" defer></script>
   <script src="../js/auth-api.js"></script>
   <script src="../js/session.js"></script>
-  <script>
-    (function () {
-      if (TracPremiumSession.get()) {
-        window.location.replace(TracPremiumSession.homeUrl());
-        return;
-      }
-
-      var form = document.getElementById("loginForm");
-      var codeForm = document.getElementById("codeForm");
-      var banner = document.getElementById("loginBanner");
-      var resendButton = document.getElementById("resendCodeBtn");
-      var challengeToken = null;
-
-      function showError(id, message) {
-        var box = document.getElementById(id);
-        box.textContent = message;
-        box.classList.add("is-visible");
-      }
-
-      function clearMessages() {
-        document.getElementById("loginError").classList.remove("is-visible");
-        document.getElementById("codeError").classList.remove("is-visible");
-        banner.classList.remove("is-visible");
-      }
-
-      function showBanner(response) {
-        banner.textContent =
-          response.message + (response.maskedPhone ? " Teléfono: " + response.maskedPhone : "");
-        banner.classList.add("is-visible");
-      }
-
-      function enter(response) {
-        TracPremiumSession.save(response);
-        window.location.assign(TracPremiumSession.homeUrl());
-      }
-
-      // Deshabilita el botón mientras dura la petición y muestra el error si falla.
-      function run(button, loadingText, errorId, request) {
-        var defaultText = button.textContent;
-        clearMessages();
-        button.disabled = true;
-        button.textContent = loadingText;
-        request()
-          .catch(function (error) {
-            showError(errorId, error.message);
-          })
-          .finally(function () {
-            button.disabled = false;
-            button.textContent = defaultText;
-          });
-      }
-
-      form.addEventListener("submit", function (e) {
-        e.preventDefault();
-        var email = form.email.value.trim().toLowerCase();
-        var password = form.password.value;
-        clearMessages();
-        if (!email || !password) {
-          showError("loginError", "Ingresá tu correo y tu contraseña.");
-          return;
-        }
-
-        run(form.querySelector("button[type=submit]"), "Ingresando…", "loginError", function () {
-          return TracPremiumAuthAPI.login(email, password).then(function (response) {
-            if (!response.requiresTwoFactor) {
-              enter(response);
-              return;
-            }
-            challengeToken = response.challengeToken;
-            form.hidden = true;
-            codeForm.hidden = false;
-            showBanner(response);
-            codeForm.code.focus();
-          });
-        });
-      });
-
-      codeForm.addEventListener("submit", function (e) {
-        e.preventDefault();
-        var code = codeForm.code.value.trim();
-        clearMessages();
-        if (!code) {
-          showError("codeError", "Ingresá el código que te enviamos por SMS.");
-          return;
-        }
-
-        run(codeForm.querySelector("button[type=submit]"), "Confirmando…", "codeError", function () {
-          return TracPremiumAuthAPI.verifyLoginCode(challengeToken, code).then(enter);
-        });
-      });
-
-      resendButton.addEventListener("click", function () {
-        run(resendButton, "Enviando…", "codeError", function () {
-          return TracPremiumAuthAPI.resendLoginCode(challengeToken).then(function (response) {
-            challengeToken = response.challengeToken;
-            showBanner(response);
-          });
-        });
-      });
-    })();
-  </script>
+  <script src="../js/login.js"></script>
 </body>
 </html>

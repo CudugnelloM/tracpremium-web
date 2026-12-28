@@ -47,5 +47,23 @@
     clear: function () {
       sessionStorage.removeItem(KEY);
     },
+    // "Cerrar sesión". La del administrador se anula también en el servidor. Las demás no: el servidor
+    // cierra todas las sesiones de la cuenta, y dejaría la app del transportista sin enviar su ubicación.
+    logout: function () {
+      var session = this.get();
+      this.clear();
+      var irAlLogin = function () {
+        window.location.replace("./login.html");
+      };
+      if (!session || session.rol !== ROLE_LABELS.admin) {
+        irAlLogin();
+        return;
+      }
+      // Si el servidor no contesta, se sale igual.
+      var espera = new Promise(function (seguir) {
+        setTimeout(seguir, 3000);
+      });
+      Promise.race([global.TracPremiumAuthAPI.logout(session.token), espera]).then(irAlLogin, irAlLogin);
+    },
   };
 })(window);
