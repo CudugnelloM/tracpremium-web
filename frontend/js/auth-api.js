@@ -82,6 +82,10 @@
     resendCode: function (email) {
       return postJson("/auth/resend-code", { email: email });
     },
+    // Anula la sesión en el servidor. Cierra todas las de la cuenta, también la app.
+    logout: function (token) {
+      return request("POST", "/users/logout", {}, token);
+    },
     request: request,
     // Los archivos privados piden la sesión: se bajan con el token y se abren desde memoria.
     getFile: function (url, token) {

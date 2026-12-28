@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tracpremium-backend-production-970653718991.europe-southwest1.run.app http://127.0.0.1:5000; connect-src 'self' https://tracpremium-backend-production-970653718991.europe-southwest1.run.app http://127.0.0.1:5000; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Tu cuenta de TracPremium.">
   <meta name="robots" content="noindex">
@@ -55,35 +56,8 @@
   </main>
 
   <script src="../js/site.js" defer></script>
+  <script src="../js/auth-api.js"></script>
   <script src="../js/session.js"></script>
-  <script>
-    (function () {
-      var session = TracPremiumSession.get();
-      if (!session) {
-        window.location.replace("./login.html");
-        return;
-      }
-
-      document.getElementById("accountEmail").textContent = session.email;
-      if (session.nombre) {
-        document.getElementById("accountTitle").textContent = "Hola, " + session.nombre;
-      }
-      if (session.rol) {
-        document.getElementById("accountRole").textContent = session.rol;
-        document.getElementById("accountRoleRow").hidden = false;
-      }
-      document.getElementById("panelLink").href = TracPremiumSession.homeUrl();
-      document.getElementById("panelLink").hidden = TracPremiumSession.homeUrl() === "./cuenta.html";
-      if (!session.emailVerificado) {
-        document.getElementById("verifyLink").href =
-          "./verificar.html?email=" + encodeURIComponent(session.email);
-        document.getElementById("verifyBanner").classList.add("is-visible");
-      }
-      document.getElementById("logoutBtn").addEventListener("click", function () {
-        TracPremiumSession.clear();
-        window.location.replace("./login.html");
-      });
-    })();
-  </script>
+  <script src="../js/cuenta.js"></script>
 </body>
 </html>
